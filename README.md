@@ -1,0 +1,33 @@
+# Seattle Scout
+
+[Seattle Scout](https://seattle.bariskasikci.org/) is an independent, unofficial guide to nine Seattle services. Select a street address to check them together. Confirmed street addresses are saved in this browser automatically and can be removed under **Saved places**.
+
+## Build locally
+
+Use Node.js 22+ and Rust 1.70+. Run `node scripts/build.mjs`, then `node --test` and `node scripts/serve.mjs 18744 0 dist --refresh`. Visit [the local preview](http://127.0.0.1:18744/).
+
+GitHub Actions publishes only the compiled dist directory. A full rebuild is scheduled daily. A separate five-minute schedule checks for changed outage shapes. Schedules can be delayed. Location checks always use live report membership.
+
+## Scope of the nine answers
+
+| Service | What is checked |
+| --- | --- |
+| [Bin collection](https://myutilities.seattle.gov/eportal/#/accountlookup/calendar) | Residential garbage, compost and alternating recycling routes. The estimate includes Thanksgiving, Christmas and New Year’s Day delays. Confirm exceptions and multifamily service with SPU. |
+| [Power](https://scl.datacapable.com/map/) | Live Seattle City Light report boundaries. Missing geometry, ambiguous edges and underground networks can prevent a negative answer. No individual meter status. |
+| [Water](https://maps.seattle.gov/spu/wateroutage/) | SPU active and scheduled outage polygons within its mapped retail area. Expired upcoming notices at the address produce an unverified result. |
+| [Snow](https://maps.seattle.gov/winterweather/map) | SDOT vehicle tracks within a quarter mile over 12 hours. Tracks cannot establish road safety. |
+| [Parking](https://experience.arcgis.com/experience/95dfb37c4aed42df874729850f4f89d3) | Nearest mapped block face within 100 meters, standard posted schedule data and permit zone where available. Always check actual signs. |
+| [Potholes](https://seattlecitygis.maps.arcgis.com/apps/webappviewer/index.html?id=5e2cdf9d8735428cb6405db64de6ce8e) | Pending work and recent repairs within a quarter mile. The repair window is 90 days. |
+| [Construction](https://web.seattle.gov/sdci/shapingseattle/buildings) | Geocoded building and land use applications within a quarter mile over 365 days. Excludes canceled, denied, expired and withdrawn records. |
+| [Park restrooms](https://seattle.gov/parks/about-us/plans-and-reports/find-a-restroom-in-a-park) | Straight-line distance to a public facility listed open. The inventory can lag maintenance and closures. |
+| [Council](https://maps.seattle.gov/find-your-district) | Geographic district and representative from the published member directory. |
+
+The browser stops showing local permit and pothole results after three days, and other local snapshot results after seven. The pothole layer also needs a recent city edit. An individual source record can be older than the snapshot. Live results describe the check time on the detail page. Open a city link if the data is missing or uncertain.
+
+## How it works
+
+- `scripts/build.mjs` combines [King County address points](https://www5.kingcounty.gov/sdc/?Layer=address_point) with [Seattle address records](https://www.arcgis.com/home/item.html?id=5ef414c3cf73436a84bff413129e67e7). The Rust indexer inherited from Seattle Power groups house numbers into 259 shared files under 32 KiB compressed each. The regional index also contains outlying records. Only Seattle matches appear in the interface.
+- `scripts/download.mjs`, `scripts/areas.mjs` and `scripts/services.mjs` join the public GIS layers to street points, precompute route and district facts, and group nearby records into overlapping area files. The December 22 review build contained 236,135 Seattle-labeled address rows and 518 regional area files. Row counts include aliases and are not counts of unique homes.
+- `docs/app.mjs` matches addresses on-device and displays results progressively. `docs/services.mjs` computes the snapshot results. `docs/live.mjs` and `docs/outages.mjs` check public reports. Geometry caching uses the ID, update time, start time, pin and customer count. A shape never establishes whether a report is still active.
+- No analytics, account or third-party address search. A host sees requested street groups and approximate area files. SDOT may receive an approximate bounding box when citywide tracks are truncated. Public APIs also see ordinary network metadata. Anyone using this browser profile can see saved addresses. Only matched street labels are saved, without apartment details or unconfirmed input. If storage is blocked, the results still work. Extra versioned public shapes may be cached in tab storage. The typed street and apartment number are never sent as a search query.
+- Public data from Seattle, Seattle City Light, Seattle Public Utilities, SDOT, Seattle Parks and [King County GIS](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights). The data is supplied as available without warranties. Do not resell King County data.

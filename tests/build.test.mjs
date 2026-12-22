@@ -1,0 +1,113 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addressShard, matches, candidates } from '../docs/lookup.mjs';
+import { coverage } from '../docs/outages.mjs';
+
+const read = file => readFileSync('docs/' + file, 'utf8');
+const addresses = number => candidates(read('addresses/' + addressShard(number) + '.txt'), number);
+
+test('number prefixes share downloads and the last request determines the earlier file groups', () => {
+  assert.equal(addressShard(1), addressShard(18));
+  assert.equal(addressShard(18), addressShard(99));
+  assert.equal(addressShard(1850), addressShard(18509));
+  const parents = new Map();
+  for (let number = 1000; number <= 9999; number++) {
+    const key = addressShard(number);
+    const parent = addressShard(Math.floor(number / 10));
+    if (parents.has(key)) assert.equal(parents.get(key), parent);
+    parents.set(key, parent);
+  }
+});
+
+test('the browser finds built addresses throughout a house number as it is typed', () => {
+  for (const number of [1, 18, 185, 1850, 18500]) {
+    assert.ok(addresses(number).length, String(number));
+  }
+});
+
+test('the built index resolves the Space Needle and flags downtown network coverage', () => {
+  const area = JSON.parse(read('boundaries.json'));
+  for (const [number, street, status] of [[400, 'Broad St', 'covered'], [600, '4th Ave', 'network']]) {
+    const rows = addresses(number);
+    const [match] = matches(rows, number + ' ' + street + ', Seattle');
+    assert.ok(match.exact);
+    assert.equal(coverage(match.point, area), status);
+  }
+});
+
+test('the Allen School address autocompletes at the county point for the same building', () => {
+  const campus = addresses(185);
+  const county = addresses(3785);
+  const [building] = matches(county, '3785 East Stevens Way NE');
+  assert.ok(building.exact);
+  const address = '185 E Stevens Way NE';
+  for (let length = 5; length <= address.length; length++) {
+    const prefix = address.slice(0, length);
+    const suggestion = matches(campus, prefix).find(item => item.label === address + ', Seattle, WA 98195');
+    assert.ok(suggestion, prefix);
+    assert.equal(suggestion.exact, length === address.length);
+    assert.deepEqual(suggestion.point, building.point);
+  }
+  assert.ok(matches(campus, '185 East Stevens Way NE, Seattle, WA 98195-2350')[0].exact);
+  assert.deepEqual(matches(campus, '185 W Stevens Way NE'), []);
+});
+
+test('each address download is under 32 KiB gzipped', () => {
+  const files = readdirSync('docs/addresses');
+  assert.equal(files.length, 259);
+  for (const file of files) {
+    const size = gzipSync(read('addresses/' + file)).length;
+    assert.ok(size > 0 && size < 32768, file + ' compressed to ' + size + ' bytes');
+  }
+});
+
+test('city address points fill county gaps without duplicating existing Seattle addresses', () => {
+  for (const [number, street] of [[3787, 'E Stevens Way NE'], [3990, 'W Stevens Way NE'], [400, 'Broad St']]) {
+    const rows = addresses(number);
+    const exact = matches(rows, number + ' ' + street + ', Seattle').filter(row => row.exact);
+    assert.equal(exact.length, 1, number + ' ' + street);
+    assert.ok(exact[0].point.every(Number.isFinite));
+  }
+});
+
+test('the public page loads matching versions of the app, autocomplete module and address data', () => {
+  const html = read('index.html');
+  const app = read('app.mjs');
+  const version = html.match(/src="\.\/app\.mjs\?v=(\d+)"/)?.[1];
+  assert.ok(version);
+  assert.ok(html.includes('href="./lookup.mjs?v=' + version + '"'));
+  assert.ok(app.includes("from './lookup.mjs?v=" + version + "'"));
+  assert.ok(app.includes("'.txt?v=" + version + "'"));
+});
+
+test('the review release uses the current brand and headline', () => {
+  const page = readFileSync('dist/index.html','utf8');
+  assert.match(page, /<title>Seattle Scout · Services near you<\/title>/);
+  assert.match(page, /aria-label="Seattle Scout home"/);
+  assert.match(page, /<h1>Services near you<\/h1>/);
+});
+
+test('the release includes one UI request under 26 KiB gzipped', () => {
+  const page = readFileSync('dist/index.html','utf8');
+  assert.match(page, /<style>/);
+  assert.match(page, /<script type="module">/);
+  assert.doesNotMatch(page, /<script[^>]+src=|^import\s|rel="(?:stylesheet|modulepreload)"/m);
+  assert.ok(gzipSync(page).length < 26*1024);
+});
+
+test('the built service flags and neighboring records match one release', async () => {
+  const { tile } = await import('../docs/geo.mjs');
+  const [site] = matches(addresses(5614), '5614 22nd Ave NW');
+  assert.match(site.facts,/^222A61\d+$/);
+  const city = JSON.parse(read('data/city.json'));
+  assert.ok(city.neighborhoods[site.facts.slice(6)]);
+  assert.ok(city.members[site.facts[4]][0]);
+  const area = JSON.parse(read('data/'+tile(site.point)+'.json'));
+  assert.equal(area.built,city.times.built);
+  assert.ok(area.parking.length && city.restrooms.length);
+  for (const name of ['addresses/'+addressShard(5614)+'.txt', 'data/city.json', 'data/'+tile(site.point)+'.json', 'boundaries.json', 'outage-index.json']) {
+    assert.equal(readFileSync('dist/'+name,'utf8'),read(name));
+  }
+});

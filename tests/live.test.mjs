@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { water, snow, power } from '../docs/live.mjs';
+const point=[-122.35,47.62];
+const geometry={rings:[[[-122.36,47.61],[-122.34,47.61],[-122.35,47.63]]]};
+const site={point,facts:'111A613',accuracy:0};
+const now=Date.parse('2026-12-22T21:00:00Z');
+const wp = status=>({geometry,attributes:{OUTAGE_STATUS:status,ESTIMATED_START_DATE:'12/23/2026 10:00 AM',ESTIMATED_END_DATE:'12/23/2026 02:00 PM'}});
+test('distinguishes planned, active and expired SPU work',()=>{
+  assert.equal(water(site,{features:[wp('ACTIVE')]},now).tone,'alert');
+  assert.match(water(site,{features:[wp('UPCOMING')]},now).value,/Planned/);
+  assert.equal(water(site,{features:[wp('UPCOMING')]},now+2*86400000).state,'unknown');
+  assert.equal(water(site,{features:[wp('RESTORED')]},now).tone,'good');
+});
+test('partial, malformed and out-of-area water responses stay unverified',()=>{
+  for (const data of [{features:[],exceededTransferLimit:true},{features:[{}]},null]) {
+    assert.equal(water(site,data,now).state,'unknown');
+  }
+  assert.equal(water({...site,facts:null},{features:[]},now).state,'unknown');
+});
+test('snow checks recent tracks, missing feeds and proximity',()=>{
+  const path={features:[{geometry:{paths:[[point,[-122.34,47.62]]]},attributes:{DATETIMESTAMP:now-600000,Vehicle_Type:'Plow'}}]};
+  const none={features:[]};
+  assert.match(snow(point,[path,none,none],now).value,/10 min/);
+  assert.equal(snow(point,[none,null,none],now).state,'unknown');
+  assert.match(snow(point,[none,none,none],now).value,/No track/);
+});
+test('power never reports clear if a required boundary failed',async()=>{
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const get=async()=>null;
+  assert.equal((await power(site,area,[{id:1}],get)).state,'unknown');
+  assert.equal((await power(site,area,[{id:1,polygons:geometry}],get)).tone,'alert');
+  assert.equal((await power(site,area,[],get)).tone,'good');
+});
+
+test('snow loads capped citywide data and scopes only overflowing layers to a shared area',async()=>{
+  const {snowFeed,snowLayers}=await import('../docs/live.mjs');
+  const urls=[];
+  const get=async url=>{
+    urls.push(new URL(url));
+    return {features:[],exceededTransferLimit:urls.length===2||urls.length===4};
+  };
+  const layers=await snowLayers(point,snowFeed(get),get);
+  assert.equal(urls.length,4);
+  for (const url of urls.slice(0,3)) {
+    assert.equal(url.searchParams.get('resultRecordCount'),'100');
+    assert.equal(url.searchParams.has('geometry'),false);
+  }
+  assert.equal(urls[3].pathname,urls[1].pathname);
+  assert.ok(urls[3].searchParams.has('geometry'));
+  assert.equal(snow(point,layers,now).state,'unknown');
+});
+test('supplemental outage shapes survive same-tab reloads only at the same live revision',async()=>{
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  let saved, calls=0;
+  const store={getItem:()=>saved,setItem:(_,value)=>{ saved=value; }};
+  const get=async()=>{calls++;return geometry;};
+  for (const version of [9,9,10]) {
+    const events=[{id:15,lastUpdatedTime:version}];
+    assert.equal((await power(site,area,events,get,()=>false,store)).tone,'alert');
+  }
+  assert.equal(calls,2);
+});

@@ -1,0 +1,7 @@
+/.cache/
+/docs/addresses/
+/docs/boundaries.json
+/docs/outage-index.json
+.DS_Store
+/docs/data/
+/dist/

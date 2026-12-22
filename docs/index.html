@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Seattle bin schedules, utilities, streets, parks, permits and council districts in one address lookup. An independent Seattle guide.">
+  <title>Seattle Scout · Services near you</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css?v=1">
+  <link rel="modulepreload" href="./lookup.mjs?v=1">
+  <link rel="modulepreload" href="./services.mjs">
+  <link rel="modulepreload" href="./geo.mjs">
+  <link rel="modulepreload" href="./live.mjs">
+  <link rel="modulepreload" href="./sources.mjs">
+  <link rel="modulepreload" href="./outages.mjs">
+  <link rel="preconnect" href="https://utilisocial.io" crossorigin>
+  <link rel="preconnect" href="https://services.arcgis.com" crossorigin>
+  <link rel="preconnect" href="https://utility.arcgis.com" crossorigin>
+  <script type="module" src="./app.mjs?v=1"></script>
+</head>
+<body>
+<noscript>Turn on JavaScript to look up an address.</noscript>
+<div id="seattle-lookup">
+<div class="page">
+  <header class="top">
+    <button class="wordmark" type="button" aria-label="Seattle Scout home">
+      <svg viewBox="0 0 36 42" aria-hidden="true">
+        <path d="M18 40C13 34 2 24 2 16.9A16 16 0 0 1 34 17C34 24 23 34 18 40Z" fill="var(--sun)" stroke="var(--pen)" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M8 16.3 18 8l10 8.3v2.5l-2.6-2V26h-5.2v-6.1h-4.4V26h-5.2v-9.2l-2.6 2Z" fill="var(--pen)"/>
+      </svg>Seattle Scout
+    </button>
+    <nav aria-label="Seattle Scout">
+      <button class="saved-button" type="button" aria-label="Saved places" aria-controls="sl-fly" aria-expanded="false"><svg class="line" aria-hidden="true"><use href="#sl-book"/></svg><span class="saved-label">Saved places</span></button>
+      <button class="how" type="button" aria-label="How it works" aria-controls="sl-fly" aria-expanded="false"><svg class="line" aria-hidden="true"><use href="#sl-help"/></svg><span>How it works</span></button>
+    </nav>
+    <aside class="flyout popover" id="sl-fly" hidden></aside>
+  </header>
+  <div class="hero">
+    <div class="finder">
+      <h1>Services near you</h1>
+      <div class="lookup" role="search">
+        <div class="bar">
+          <svg class="line" aria-hidden="true"><use href="#sl-pin"/></svg>
+          <input id="address" maxlength="160" type="text" role="combobox" aria-controls="sl-choices" aria-expanded="false" aria-autocomplete="list" aria-label="Seattle street address" placeholder="Enter a street address" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          <button type="button" class="mark" hidden aria-label="Save address" aria-pressed="false"><svg class="line" aria-hidden="true"><use href="#sl-book"/></svg></button>
+          <button type="button" class="check" disabled>Check<svg class="line" aria-hidden="true"><use href="#sl-arrow"/></svg></button>
+        </div>
+        <div class="popover suggestions" hidden>
+          <h3>Matching addresses</h3>
+          <div id="sl-choices" role="listbox" aria-label="Matching addresses"></div>
+        </div>
+      </div>
+    </div>
+    <svg class="skyline" aria-hidden="true" viewBox="0 0 560 220" fill="var(--art-ink)" stroke-linejoin="round" stroke-linecap="round">
+      <defs>
+        <path id="sl-fir" d="M0 0 6 19 3 17 10 31 6 29 13 44 8 41 16 58 11 56 18 71 2 67 2 80H-2L-2 67-18 71-11 55-16 58-8 41-13 44-6 28-10 31-4 17-6 19Z"/>
+        <path id="sl-wings" d="M0 0q8 0 11 6Q14 0 23-1" stroke="var(--ink)" stroke-width="2.2" fill="none"/>
+        <pattern id="sl-windows" width="7" height="9" patternUnits="userSpaceOnUse"><rect width="3" height="5" x="1" fill="#9fc4c9"/></pattern>
+        <pattern id="sl-bars" width="6" height="7" patternUnits="userSpaceOnUse"><rect width="2.5" height="7" x="1" fill="var(--mid)"/></pattern>
+      </defs>
+      <circle cx="385" cy="90" r="63" fill="var(--sun)"/>
+      <g fill="var(--sky)" stroke="var(--mid)" stroke-width="1.5">
+        <path d="M35 86q4-6 16-6 4-10 17-7c5-23 39-25 46 0q13-6 20 7 11 0 15 6zM45 93h30m9 0h15"/>
+        <path d="M409 69q4-5 13-5 5-10 16-7c8-20 37-19 41 2q11-5 18 6 10-1 14 4zM457 76h20m6 0h19"/>
+      </g>
+      <use href="#sl-wings" transform="translate(226 34) rotate(-8)"/>
+      <use href="#sl-wings" transform="translate(253 18) rotate(12) scale(.71)"/>
+      <use href="#sl-wings" transform="translate(265 50) rotate(-8) scale(.52)"/>
+      <use href="#sl-wings" transform="translate(64 42) rotate(-7) scale(.59)"/>
+      <path d="M18 168 65 144 88 146 120 135 137 138 201 107 220 113 239 124 261 117 312 133 387 102 441 104 485 101 522 87 560 76V182H22Z" fill="var(--far)"/>
+      <path d="m248 150 45-23 23-14 16-3 20-12 13-5 18-14 11-2 9-7 15 1 5 5 13 5 14 14 14 7 12 11 22 8 38 29Z" fill="var(--white)" stroke="var(--mid)" stroke-width="1.6"/>
+      <path d="m277 144 52-28 15-2 25-16 23-17-21 25-7 4 5-7-19 15-11-1-24 15 25-7-24 13zm79-13 18-18 16-12 7-18-2 19-16 17 7-13zm61-58 6 6 14 5 12 14 14 7 13 11 35 15-33-4-26-14 13 15-31-16-2-9-9-10-3-9-9-6zm-3 15 4 8 1 12 12 17-19-13-6-12 8 3zm-12 14-13 24 11-9 4-10z" fill="#86b2c1"/>
+      <path d="M68 168 142 144 199 134 222 147 255 137 303 140 352 132 368 134 409 119 452 129 492 115 528 116 560 112V183H68Z" fill="var(--mid)"/>
+      <g fill="var(--near)">
+        <path d="M278 168 334 151 404 146 454 142 504 128 560 120V182H278Z"/>
+        <use href="#sl-fir" transform="translate(398 132) scale(.28)"/><use href="#sl-fir" transform="translate(405 136) scale(.2)"/><use href="#sl-fir" transform="translate(417 128) scale(.33)"/><use href="#sl-fir" transform="translate(433 132) scale(.23)"/><use href="#sl-fir" transform="translate(426 137) scale(.2)"/><use href="#sl-fir" transform="translate(448 130) scale(.32)"/><use href="#sl-fir" transform="translate(458 121) scale(.45)"/><use href="#sl-fir" transform="translate(469 124) scale(.38)"/><use href="#sl-fir" transform="translate(479 112) scale(.46)"/><use href="#sl-fir" transform="translate(491 101) scale(.62)"/>
+        <path d="M15 176h25v-16h13v-11h19v12h17v-34h18v18h9v-9h16v16h9v-29h19v26h19v-37h22v29h11v-38h26v12h20v19h61v-18h12v-8h8v37h21v-9h18v18h22v6h31v17H19Z"/>
+      </g>
+      <g transform="translate(171 0)">
+        <path d="m-2.1 45 1.5-40h1.2L3 45Z" fill="var(--spire)"/>
+        <path d="M-7.6 63h15L4 169h-8Z"/>
+        <path d="M-11 64Q-4 95-22 172h6Q-1 95-7 64Zm22 0Q4 95 22 172h-6Q1 95 7 64Z"/>
+        <path d="M-1 73h2v87h-2Z" fill="#f3f5ef"/>
+        <path d="M-4 101h8v10h-8Z" fill="var(--sun)"/>
+        <path d="M-6 42H6v4q8 5 22 7l3 2-6 3-4 6-9 3-4 5H-8l-4-5-9-3-4-6-6-3 3-2q14-2 22-7Z"/>
+        <path d="M-16 52l10-4H6l10 4Zm-5 7q21 2 42 0l-3 4q-18 3-36 0Z" fill="var(--white)"/>
+        <path d="M-14 59v6m7-5v6m7-5v6m7-7v6m7-7v6" stroke="var(--art-ink)" stroke-width="2"/>
+        <path d="M-25 56q25 3 50 0" fill="none" stroke="var(--sun)" stroke-width="1.6"/>
+      </g>
+      <path d="M66 180v-22h17v10h12v-29h17v28h8v-45h6v-8h9v8h5v44h54v-35h21V96h8V86h13v10h6v61h9v-41h20v28h8V82h7v-8h14v-5h8v6h5v80h8v-26h20v35h9v-18h16v19h16v-7h13v14h20v9Z"/>
+      <path d="M221 84V70m11 18V74m69-1V58m-4 12V56" stroke="var(--art-ink)" stroke-width="1.65"/>
+      <path d="M99 143h8v20h-8zm101-7h11v25h-11zm56-16h11v29h-11zm69 13h12v23h-12z" fill="url(#sl-windows)"/>
+      <path d="M124 126h11v35h-11zm95-25h20v47h-20zm73-19h18v68h-18z" fill="url(#sl-bars)"/>
+      <path d="M284 87h3v56h-3zm-61 14h2v36h-2zm9 0h2v36h-2z" fill="#e1eff0"/>
+      <path d="M126 135h3v8h-3zm96-27h3v10h-3zm35 18h3v5h-3zm35-25h3v9h-3zm7 23h3v8h-3zm29 18h3v6h-3z" fill="var(--sun)"/>
+      <path d="M139 174v-15h18v3h18v-6h23v10h13v-14h27v4h17v-6h15v-7h15v15h17v-5h18v15h13v-8h22v14Z" fill="#d2e7e5" stroke="var(--art-ink)" stroke-width="2"/>
+      <path d="M179 159h13v7h-13zm39-3h12v9h-12zm52-8h11v12h-11zm35 8h11v10h-11z" fill="var(--near)"/>
+      <path d="M0 179h56v-7h24v-5h22v5h38v-4h23v3h21v-6h16v5h19v-7h19v6h30v-5h8v4h40v-2h27v4h20v-3h12v6h41l72-12 70-26v48H0Z"/>
+      <path d="M7 181h553v39H6l26-5 117-6-73-2-2-4 31-4-70-4-22-5 50-2Z" fill="var(--far)"/>
+      <path d="M60 181h305l-19 3h-33l-19 5h-33l-13 4h-58l13-4h-71l6-3Z M427 181h133v30l-60-6 16-6-70-7 32-6Z" fill="var(--wake)"/>
+      <path d="M88 190h38m-4 13h46m18-9h45m-26 20h60m-13-15h44m-74 7h15m53 3h36m-42-25h24m78 29h42m7-11h64m-46 6h21" stroke="#f8f6df" fill="none" stroke-width="2.2"/>
+      <path d="M174 186h38m104 11h20m-45 18h-15m-111-6h36m132-25h20m80 6h25m-161 15h-38m127 2h48" stroke="var(--near)" fill="none" stroke-width="1.4"/>
+      <g transform="translate(340 164)">
+        <path d="M0 33h95l-10 8H10Zm9-5h76v7H9zM40 11h8V5h-8z"/>
+        <path d="M9 29v-9h6V11h15v4h34v-4h15v9h6v9Z" fill="#fffdf3" stroke="var(--art-ink)" stroke-width="2"/>
+        <path d="M5 20h85m-78-9h20m31 0h19m-31 3V1m-4 4h8m11 4V5" stroke="var(--art-ink)" stroke-width="1.9" fill="none"/>
+        <path d="M18 13h4v4h-4zm6 0h4v4h-4zm43 0h4v4h-4zm6 0h4v4h-4zM13 23h68v3H13z"/>
+        <path d="M14 31h68" stroke="var(--sun)" stroke-width="2.5"/>
+        <path d="M-11 41h93m7 0h12" stroke="#fcfcf5" stroke-width="1.8"/>
+      </g>
+      <g>
+        <use href="#sl-fir" transform="translate(517 85) scale(1.13)"/><use href="#sl-fir" transform="translate(553 39) scale(1.76)"/><use href="#sl-fir" transform="translate(493 119) scale(.71)"/>
+        <use href="#sl-fir" transform="translate(477 135) scale(.54)"/><use href="#sl-fir" transform="translate(468 140) scale(.45)"/>
+        <path d="M414 181l43-10 40-12 29-8 34-28v67l-44-2-33-6Z"/>
+      </g>
+      <g transform="translate(509 145)" stroke="var(--art-ink)" stroke-width="2">
+        <path d="m0 12 13-12h25l12 12v20H0Z" fill="#fffdf3"/>
+        <path d="m13 0 13 12h26L39 0h-4v-6h-5v6ZM25 12v19h25V12Z" fill="var(--mid)"/>
+        <path d="M-2 13 13 0l14 13" fill="none"/>
+        <path d="M5 17h6v8H5zm10 0h6v8h-6zm16-1h12v8H31z" fill="var(--sun)"/>
+      </g>
+      <path d="M488 189h72v31H289l88-3 55-6 46-4 22-8 44-4Z"/>
+      <use href="#sl-fir" transform="translate(556 130) scale(1.15)"/><use href="#sl-fir" transform="translate(529 167) scale(.49)"/>
+    </svg>
+  </div>
+  <main class="results">
+    <p class="message" role="status" hidden></p>
+    <div class="resulthead">
+      <h2 class="neighborhood"></h2>
+      <button type="button" class="back" hidden><svg class="line" aria-hidden="true" style="transform:rotate(180deg)"><use href="#sl-arrow"/></svg>All services</button>
+      <div class="meta"><time></time></div>
+    </div>
+    <section class="services" aria-live="polite" aria-label="Services for this address"></section>
+    <div class="detail-layout" hidden>
+      <div class="rail" role="group" aria-label="Switch service"></div>
+      <section class="detail" aria-live="polite" aria-label="Service details"></section>
+    </div>
+    <div class="footer"><span>Independent project · Unofficial Seattle guide</span><span><svg class="line" aria-hidden="true"><use href="#sl-lock"/></svg>Street matching stays on your device</span></div>
+  </main>
+
+</div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+  <defs>
+    <symbol id="sl-pin" viewBox="0 0 24 24"><path d="M20 10c0 5.4-8 12-8 12S4 15.4 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="sl-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9.5C9 6 15 6 15 9.5c0 2.5-3 2-3 4m0 3v.4"/></symbol>
+    <symbol id="sl-book" viewBox="0 0 24 24"><path d="M6 3.5h12a1 1 0 0 1 1 1v17l-7-5-7 5v-17a1 1 0 0 1 1-1Z"/></symbol>
+    <symbol id="sl-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="sl-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="sl-end" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="sl-x" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="sl-tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="sl-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-9v.4"/></symbol>
+    <g id="sl-bin">
+      <path d="M11 16h31l-3 36H15Z" fill="currentColor"/>
+      <path d="M31 18h10l-2 34h-9Z" stroke="none" fill="#143a4a" opacity=".17"/>
+      <path d="M11 16h31l-3 36H15Z"/>
+      <path d="M8 16v-4h3l2-4h26l2 4h4v4Z" fill="currentColor"/>
+      <path d="M21 8V5h11v3M11 12h30M19 22l1 20m7-20v20m7-20-1 20"/>
+      <circle cx="17.5" cy="54" r="3.5" fill="#214656"/><circle cx="37" cy="54" r="3.5" fill="#214656"/>
+    </g>
+    <symbol id="sl-bins" viewBox="0 0 64 64">
+      <path d="M5 57h54" stroke="var(--accent-pen)"/>
+      <use href="#sl-bin" transform="translate(23 4) scale(.91)" color="#73bce0"/>
+      <use href="#sl-bin" transform="translate(-2 9) scale(.83)" color="#72c691" stroke-width="2.6"/>
+      <path d="M17 7V4m-6 5-2-3m14 3 2-3" stroke-width="1.8" stroke="var(--accent-pen)"/>
+    </symbol>
+    <symbol id="sl-power" viewBox="0 0 64 64">
+      <path d="m29 6-16 29h15l-6 24 30-36H36L47 6Z" fill="var(--sun)" stroke-width="2.45"/>
+      <path d="M32 10 20 31" stroke="#fff1b1" stroke-width="2.5"/>
+      <path d="m7 17 6 5M4 28l5 .6m7-21 2 6m32 25 6 2m-11 4 4 6m-12-1 1 6" stroke-width="2.3" stroke="var(--accent-pen)"/>
+    </symbol>
+    <symbol id="sl-water" viewBox="0 0 64 64">
+      <path d="M32 5C28 13 13 27 13 39a19 19 0 0 0 38 0C51 28 36 13 32 5Z" fill="#75c5eb" stroke-width="2.4"/>
+      <path d="M32 54c8-1 14-7 14-14 0-5-3-10-6-13 3 13-1 20-8 27Z" fill="#3798c7" stroke="none"/>
+      <path d="M20 38q0-5 6-13" stroke="#ecfafc" stroke-width="3.5"/>
+      <path d="M20 44l1 2" stroke="#ecfafc" stroke-width="3"/>
+      <path d="M9 16v10m-5-5h10m38-11v8m-4-4h8" stroke="var(--accent-pen)"/>
+    </symbol>
+    <symbol id="sl-snow" viewBox="0 0 64 64">
+      <g stroke-width="1.9" stroke="var(--accent-pen)"><path d="M16 5v17m-7-13 14 9m-14 0 14-9M13 7l3 2 3-2m-6 13 3-2 3 2M8 14l4-1-1-4m13 5-4-1 1-4"/></g>
+      <path d="M8 28h20v16H12Z" fill="#ffb448"/>
+      <path d="M6 27h22v4H6zm21 16V19h13l6 13 7 3v10Z" fill="#ffc344"/>
+      <path d="M29 19v-5h7v5" fill="#ff8156"/>
+      <path d="M32 23v9h10l-4-9Z" fill="#c7e9f4"/>
+      <path d="M9 41h41v8H9Z" fill="#5e96aa"/>
+      <circle cx="18" cy="50" r="6.3" fill="#295061"/><circle cx="38" cy="50" r="6.3" fill="#295061"/>
+      <path d="M18 50h0m20 0h0" stroke="#fffcf6" stroke-width="3.8"/>
+      <path d="M50 35 60 53H47Z" fill="#fa8152"/><path d="M48 51h11M4 57h56"/>
+    </symbol>
+    <symbol id="sl-parking" viewBox="0 0 64 64">
+      <path d="M29 39h6v18h-6Z" fill="#a8c6ce"/>
+      <rect x="12" y="6" width="40" height="39" rx="7" fill="#568fc5"/>
+      <rect x="16" y="10" width="32" height="31" rx="4" stroke="#eaf7fd" stroke-width="1.6"/>
+      <path d="M26 35V16h8a6.3 6.3 0 1 1 0 12.6h-8" stroke="#fffefa" stroke-width="4.6" stroke-linecap="square"/>
+      <path d="M14 57h36M21 56l-4-5m6 5 1-6m16 6 3-5" stroke="var(--accent-pen)"/>
+    </symbol>
+    <symbol id="sl-potholes" viewBox="0 0 64 64">
+      <path d="m5 47 16-6 17 1 19 6-5 5-18 4-16-2-13-4Z" fill="#a3c2ca"/>
+      <path d="m8 48 13-3 22 1 10 4-12 3-19-1Z" fill="#42697a" stroke="none"/>
+      <path d="m18 44 10-35q2-6 5 0l11 35Z" fill="#ff884c"/>
+      <path d="M25 19h11l3 9H22Z" fill="#fffdf3"/>
+      <rect x="13" y="40" width="36" height="7" rx="2.4" fill="#ff884c"/>
+      <path d="m9 35 4 1m34-15 5-5M9 20l5 4m34 7 7-2M3 54l3 3m46-1 7 1" stroke="var(--accent-pen)"/>
+    </symbol>
+    <symbol id="sl-permits" viewBox="0 0 64 64">
+      <path d="M14 57V17h9v40Z" fill="#ffcb4c"/>
+      <path d="m14 18 9 10-9 10 9 10-9 9"/>
+      <path d="M8 16 19 5l29 11M19 5v11m32 4v13q5 3 1 6-3 1-4-2" stroke="var(--accent-pen)"/>
+      <path d="M4 15h54v6H4z" fill="#ffcb4c"/>
+      <path d="M5 24h6v6H5Z" fill="#ff905b"/>
+      <path d="M29 57V36l12-6v15h13v12Z" fill="#8bc0cf"/>
+      <path d="M34 40v3m0 5v3m12-1v2m4-2v2M5 57h54"/>
+    </symbol>
+    <symbol id="sl-restrooms" viewBox="0 0 64 64">
+      <rect x="6" y="9" width="52" height="46" rx="8" fill="#6ac1b2"/>
+      <path d="M32 16v32"/>
+      <g fill="#fffcf1" stroke="var(--pen)" stroke-width="1.7">
+        <circle cx="20" cy="21" r="3.7"/><path d="M16 27h8l2 11h-3l-1 9h-4l-1-9h-3Z"/>
+        <circle cx="44" cy="21" r="3.7"/><path d="M41 27h6l4.6 14H47l-1 6h-4l-1-6h-5Z"/>
+      </g>
+    </symbol>
+    <symbol id="sl-council" viewBox="0 0 64 64">
+      <path d="M32 6 5 21v3h54v-3Z" fill="#b5abe0"/>
+      <circle cx="32" cy="16.5" r="3.3" fill="#fff2b0"/>
+      <path d="M9 25h46v4H9ZM9 48h46v5H9ZM5 53h54v5H5Z" fill="#b5abe0"/>
+      <path d="M12 29h6v19h-6Zm11 0h6v19h-6Zm12 0h6v19h-6Zm11 0h6v19h-6Z" fill="#eee8ff"/>
+    </symbol>
+  </defs>
+</svg>
+</div>
+</body>
+</html>
