@@ -115,7 +115,8 @@ export async function checkReports(point, events, accuracy, loadPolygon, cancell
   if (!missing.length) return match;
 
   const resolved = new Map();
-  let outage;
+  let outage, confirm;
+  const confirmed = new Promise(resolve => { confirm = resolve; });
   let next = 0;
   async function worker() {
     while (next < missing.length && !outage && !cancelled()) {
@@ -130,12 +131,17 @@ export async function checkReports(point, events, accuracy, loadPolygon, cancell
       const full = { ...event, polygons };
       resolved.set(event, full);
       const result = checkEvents(point, [full], accuracy);
-      if (result.status === 'outage') outage = result;
+      if (result.status === 'outage' && !outage) {
+        outage = result;
+        confirm();
+      }
     }
   }
-  // Keep small updates light. A delayed index can leave dozens of round trips.
-  const limit = missing.length >= 16 ? 8 : 4;
-  await Promise.all(Array.from({ length: Math.min(limit, missing.length) }, worker));
+  // Keep small feeds light. On busy feeds use the full eight slots even
+  // when the index is only a handful of versions behind.
+  const limit = events.length >= 16 ? 8 : 4;
+  const workers = Array.from({ length: Math.min(limit, missing.length) }, worker);
+  await Promise.race([confirmed, Promise.all(workers)]);
   if (outage) return outage;
   return checkEvents(point, events.map(event => resolved.get(event) ?? event), accuracy);
 }

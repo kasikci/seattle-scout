@@ -53,6 +53,16 @@ test('a late match is still found with a failed request and limited concurrency'
   assert.ok(peak <= 4);
 });
 
+test('a confirmed outage can finish while unrelated shapes are still pending', async () => {
+  let release;
+  const slow = new Promise(resolve => { release = resolve; });
+  const result = checkReports(point, pins, 0, id => id === 101 ? event.polygons : slow);
+  const nextTurn = new Promise(resolve => setImmediate(resolve));
+  const match = await Promise.race([result, nextTurn]);
+  release(null);
+  assert.equal(match?.status, 'outage');
+});
+
 test('cancelling an outdated lookup stops new downloads and leaves no clear result', async () => {
   let started = 0;
   const result = await checkReports(point, pins, 0, async () => {
@@ -61,6 +71,18 @@ test('cancelling an outdated lookup stops new downloads and leaves no clear resu
   }, () => started > 0);
   assert.equal(result.status, 'unknown');
   assert.equal(started, 1);
+});
+
+test('a large incident feed with six changed reports resolves them in one batch', async () => {
+  const known = { polygons: { rings: [square(-122.3, 47.6, .001)] } };
+  const events = [...Array(520).fill(known), ...pins.slice(0, 6)];
+  let started = 0;
+  const result = checkReports(point, events, 0, async () => {
+    started++;
+    return known.polygons;
+  });
+  assert.equal(started, 6);
+  assert.equal((await result).status, 'clear');
 });
 
 test('a large backlog uses bounded parallelism and checks every missing report', async () => {

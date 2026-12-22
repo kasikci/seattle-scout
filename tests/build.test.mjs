@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addressShard, matches, candidates } from '../docs/lookup.mjs';
-import { coverage } from '../docs/outages.mjs';
+import { coverage, feed } from '../docs/outages.mjs';
 
 const read = file => readFileSync('docs/' + file, 'utf8');
 const addresses = number => candidates(read('addresses/' + addressShard(number) + '.txt'), number);
@@ -95,6 +95,12 @@ test('the release includes one UI request under 26 KiB gzipped', () => {
   assert.match(page, /<script type="module">/);
   assert.doesNotMatch(page, /<script[^>]+src=|^import\s|rel="(?:stylesheet|modulepreload)"/m);
   assert.ok(gzipSync(page).length < 26*1024);
+});
+
+test('the release starts the power feed before inline styles and scripts', () => {
+  const page = readFileSync('dist/index.html','utf8');
+  const head = page.slice(0,page.indexOf('<style>'));
+  assert.ok(head.includes('<link rel="preload" as="fetch" href="'+feed+'" crossorigin'));
 });
 
 test('the built service flags and neighboring records match one release', async () => {

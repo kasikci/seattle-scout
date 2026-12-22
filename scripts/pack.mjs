@@ -2,6 +2,7 @@
 // imports, share no bindings and are ordered below with dependencies first.
 import { readFileSync, writeFileSync, cpSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { feed } from '../docs/outages.mjs';
 const read=name=>readFileSync('docs/'+name,'utf8');
 const modules=['lookup','geo','services','outages','sources','live','app'];
 const js=modules.map((name,i)=>read(name+'.mjs').replace(
@@ -14,7 +15,7 @@ if (/^import\b/m.test(js) || /<\/script/i.test(js)) throw Error('Unsupported inl
 execFileSync(process.execPath,['--check','--input-type=module'],{input:js});
 const html=read('index.html')
   .replace(/^  <link rel="modulepreload".*\n/gm,'')
-  .replace(/<link rel="stylesheet".*?>/,()=>'<style>\n'+read('style.css')+'</style>')
+  .replace(/<link rel="stylesheet".*?>/,()=>'<link rel="preload" as="fetch" href="'+feed+'" crossorigin fetchpriority="high">\n  <style>\n'+read('style.css')+'</style>')
   .replace(/<script type="module" src=".*?"><\/script>/,()=>'<script type="module">\n'+js+'</script>');
 if (!html.includes(js) || !html.includes('<style>')) throw Error('Missing styles or script');
 mkdirSync('dist',{recursive:true});
