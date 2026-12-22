@@ -121,9 +121,10 @@ test('shared reference data starts before script initialization',()=>{
   assert.ok(!head.includes('./addresses/'));
 });
 
-test('the built service flags and neighboring records match one release', async () => {
+test('the Ballard Branch library benchmark matches built service flags and neighboring records', async () => {
   const { tile } = await import('../docs/geo.mjs');
   const [site] = matches(addresses(5614), '5614 22nd Ave NW');
+  assert.equal(site.label,'5614 22nd Ave NW, Seattle, WA 98107');
   assert.match(site.facts,/^222A61\d+$/);
   const city = JSON.parse(read('data/city.json'));
   assert.ok(city.neighborhoods[site.facts.slice(6)]);
