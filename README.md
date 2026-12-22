@@ -30,7 +30,7 @@ The manual **Check production lookup times** workflow runs `benchmarks/lookup.cj
 
 The browser stops showing local permit and pothole results after three days, and other local snapshot results after seven. The pothole layer also needs a recent city edit. An individual source record can be older than the snapshot. Live results describe the check time on the detail page. Open a city link if the data is missing or uncertain.
 
-The optional browser checks use the same Chrome and Playwright installation as the benchmark. With the local server running, use `node benchmarks/smoke.cjs` to check desktop, mobile, storage and privacy behavior with simulated city responses.
+The optional browser checks use the same Chrome and Playwright installation as the benchmark. With the local server running, use `node benchmarks/smoke.cjs` to check desktop, mobile, storage and privacy behavior with simulated city responses. Run `node benchmarks/live.cjs` to verify the HTTPS redirect, all nine answers, individual removal, private mode and bulk removal on the published site in fresh browser profiles.
 
 ## Address privacy
 
