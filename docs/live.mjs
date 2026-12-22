@@ -9,6 +9,16 @@ export const stamp = ms => new Date(ms).toLocaleString('en-US',{
 function live(value,title,rows,note,tone) {
   return {state:'ready',value,title,rows,note,tone};
 }
+const ringsKey='seattle-lookup:rings';
+const inFlight=new WeakMap();
+function savedRings(storage) {
+  try { return JSON.parse((storage??globalThis.sessionStorage)?.getItem(ringsKey)) || {}; }
+  catch { return {}; }
+}
+function fetchShape(get,id) {
+  return get(feed+'/'+id+'/polygons');
+}
+
 export async function power(site,area,events,get,cancelled,storage) {
   if (!area || !Array.isArray(events)) return unknown();
   const region = coverage(site.point,area,site.accuracy);
@@ -16,25 +26,19 @@ export async function power(site,area,events,get,cancelled,storage) {
   if (region!=='covered' && region!=='network') return unknown();
   // Only extra public shapes are saved. The live feed determines membership
   // and a version change invalidates the corresponding shape.
-  const key='seattle-lookup:rings';
   let saved;
   const extra={};
   async function resolve(id,event) {
     const version=boundaryKey(event);
-    if (!saved) {
-      try {
-        storage ??= globalThis.sessionStorage;
-        saved=JSON.parse(storage?.getItem(key)) || {};
-      } catch { saved={}; }
-    }
+    saved ??= savedRings(storage);
     const cached={rings:version && saved[version]};
-    const polygons=validBoundary(cached)?cached:await get(feed+'/'+id+'/polygons');
+    const polygons=validBoundary(cached)?cached:await (inFlight.get(event)??fetchShape(get,id));
     if (version && validBoundary(polygons)) extra[version]=polygons.rings;
     return polygons;
   }
   const match=await checkReports(site.point,events,site.accuracy,resolve,cancelled);
   if (Object.keys(extra).length && !cancelled?.()) {
-    try { storage?.setItem(key,JSON.stringify(extra)); } catch { /* Optional cache. */ }
+    try { (storage??globalThis.sessionStorage)?.setItem(ringsKey,JSON.stringify(extra)); } catch { /* Optional cache. */ }
   }
   const note='Reported areas are approximate. Only your utility can verify an individual meter.';
   if (match.status==='outage') {
@@ -50,12 +54,25 @@ export async function power(site,area,events,get,cancelled,storage) {
   return live('No outage reported','No reported power outage',[['Active areas checked',String(total)]],note,'good');
 }
 
-export async function powerFeed(get,boundaries) {
+export async function powerFeed(get,boundaries,storage) {
   const reports=get(feed);
   const index=boundaries||get('./outage-index.json');
   const events=await reports;
   if (!Array.isArray(events) || events.every(e=>e?.polygons)) return events;
-  return withBoundaries(events,await index);
+  const reportsWithShapes=withBoundaries(events,await index);
+  // A few changed reports can be fetched while the address is still loading.
+  // Leave larger backlogs to the bounded, cancellable check after matching.
+  const now=Date.now();
+  const missing=reportsWithShapes.filter(e=>!e?.polygons && boundaryKey(e) && !(Number(e.startTime)>now));
+  if (missing.length && missing.length<=4) {
+    const saved=savedRings(storage);
+    for(const event of missing) {
+      if (!validBoundary({rings:saved[boundaryKey(event)]})) {
+        inFlight.set(event,Promise.resolve(fetchShape(get,event.id)).catch(()=>null));
+      }
+    }
+  }
+  return reportsWithShapes;
 }
 
 const wallTime = new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'});

@@ -113,6 +113,14 @@ test('the release preloads the same water and snow URLs that the app checks', ()
   assert.match(head,/fetch\(url,\{cache:"no-store"/);
 });
 
+test('shared reference data starts before script initialization',()=>{
+  const head=readFileSync('dist/index.html','utf8').split('<style>')[0];
+  for(const path of ['./data/city.json','./boundaries.json','./outage-index.json?v=']) {
+    assert.ok(head.includes(path),path);
+  }
+  assert.ok(!head.includes('./addresses/'));
+});
+
 test('the built service flags and neighboring records match one release', async () => {
   const { tile } = await import('../docs/geo.mjs');
   const [site] = matches(addresses(5614), '5614 22nd Ave NW');

@@ -21,7 +21,10 @@ const feeds=JSON.stringify([waterFeed,...snowFeed(url=>url)]);
 const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpriority="high">
   <script>globalThis.scoutReports=new Map(${feeds}.map(url=>[
     url,fetch(url,{cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)}).catch(()=>null)
-  ]))</script>`;
+  ]))
+  for (const url of ['./outage-index.json?v='+Math.floor(Date.now()/60000),'./boundaries.json','./data/city.json']) {
+    globalThis.scoutReports.set(url,fetch(url,{signal:AbortSignal.timeout(15000)}).catch(()=>null))
+  }</script>`;
 const html=read('index.html')
   .replace(/^  <link rel="(?:modulepreload|preconnect)".*\n/gm,'')
   .replace(/<link rel="stylesheet".*?>/,()=>preload+'\n  <style>\n'+read('style.css')+'</style>')

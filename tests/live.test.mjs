@@ -99,3 +99,29 @@ test('a failed snapshot layer does not delay a complete independent answer',asyn
   const data={at:now,water:{features:[]},power:null,snow:null};
   assert.deepEqual(Object.keys(await recentReports(site,null,data,null,now)),['water']);
 });
+
+test('a small set of new active pins starts immediately and the lookup shares the same requests',async()=>{
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const pin={id:20,lastUpdatedTime:1};
+  const future={...pin,id:21,startTime:Date.now()+100000};
+  const calls=[];
+  const get=async url=>{
+    calls.push(url);
+    return url.endsWith('/events')?[pin,future]:geometry;
+  };
+  const events=await powerFeed(get,{});
+  assert.equal(calls.length,2);
+  assert.match(calls[1],/\/20\/polygons$/);
+  assert.equal((await power(site,area,events,get)).tone,'alert');
+  assert.equal(calls.length,2);
+});
+
+test('a large backlog and previously validated versions cause no speculative downloads',async()=>{
+  const pins=Array.from({length:5},(_,id)=>({id,lastUpdatedTime:9}));
+  const store={getItem:()=>JSON.stringify({'0:9::::':geometry.rings})};
+  for(const rows of [pins,pins.slice(0,1)]) {
+    const calls=[];
+    await powerFeed(async url=>{calls.push(url);return rows;},{},store);
+    assert.equal(calls.length,1);
+  }
+});
