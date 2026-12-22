@@ -15,8 +15,13 @@ const js=modules.map((name,i)=>read(name+'.mjs').replace(
   })).join('\n');
 if (/^import\b/m.test(js) || /<\/script/i.test(js)) throw Error('Unsupported inline script');
 execFileSync(process.execPath,['--check','--input-type=module'],{input:js});
-const preload=[feed,waterFeed,...snowFeed(url=>url)].map(url=>
-  '<link rel="preload" as="fetch" href="'+url.replaceAll('&','&amp;')+'" crossorigin fetchpriority="high">').join('\n  ');
+// ArcGIS permits 30s of caching. Fetch once per navigation, bypassing
+// the browser cache even when a user reloads within that window.
+const feeds=JSON.stringify([waterFeed,...snowFeed(url=>url)]);
+const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpriority="high">
+  <script>globalThis.scoutReports=new Map(${feeds}.map(url=>[
+    url,fetch(url,{cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)}).catch(()=>null)
+  ]))</script>`;
 const html=read('index.html')
   .replace(/^  <link rel="(?:modulepreload|preconnect)".*\n/gm,'')
   .replace(/<link rel="stylesheet".*?>/,()=>preload+'\n  <style>\n'+read('style.css')+'</style>')

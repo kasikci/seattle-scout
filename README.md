@@ -8,6 +8,8 @@ Use Node.js 22+ and Rust 1.70+. Run `node scripts/build.mjs`, then `node --test`
 
 GitHub Actions publishes only the compiled dist directory. A full rebuild is scheduled daily. A five-minute schedule and manual refreshes reuse data from the same revision and publish a new snapshot of power, water and snow. GitHub may delay scheduled jobs. On first lookup, a complete report less than five minutes old can appear with an “As of” time while the browser checks each feed directly. Expired snapshots are skipped. A failed check replaces the provisional answer with an unverified state. Check again goes straight to the live feeds.
 
+The manual **Check production lookup times** workflow runs `benchmarks/lookup.cjs` with Chrome and Playwright 1.58.2 against the public URL. It records 30 cold and repeat visits each. Run `node benchmarks/check.mjs <results.jsonl>` to check a new series. All 30 fresh contexts must show nine successful results, with the direct checks completed in less than 1,000 ms on every visit. The workflow is independent of the publishing schedule.
+
 ## Scope of the nine answers
 
 | Service | What is checked |

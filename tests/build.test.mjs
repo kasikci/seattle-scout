@@ -107,9 +107,10 @@ test('the release starts the power feed before inline styles and scripts', () =>
 
 test('the release preloads the same water and snow URLs that the app checks', () => {
   const head = readFileSync('dist/index.html','utf8').split('<style>')[0];
-  const links = [...head.matchAll(/<link rel="preload" as="fetch" href="([^"]+)" crossorigin/g)];
-  assert.deepEqual(links.map(match=>match[1].replaceAll('&amp;', '&')),
-    [feed,waterFeed,...snowFeed(url=>url)]);
+  // ArcGIS advertises 30s of browser caching. A plain link preload
+  // would serve the previous check on a quick reload.
+  assert.ok(head.includes(JSON.stringify([waterFeed,...snowFeed(url=>url)])));
+  assert.match(head,/fetch\(url,\{cache:"no-store"/);
 });
 
 test('the built service flags and neighboring records match one release', async () => {

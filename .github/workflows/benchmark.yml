@@ -1,0 +1,28 @@
+name: Check production lookup times
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-benchmark
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run 30 cold and repeat pairs against the public site
+        run: |
+          mkdir -p .cache
+          npm install --prefix .cache --no-save --no-audit --no-fund --ignore-scripts --package-lock=false playwright@1.58.2
+          NODE_PATH=./.cache/node_modules node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/
+      - name: Record measurements
+        if: always()
+        run: |
+          if [[ -s .cache/times.jsonl ]]; then cat .cache/times.jsonl; fi
+          node benchmarks/check.mjs .cache/times.jsonl

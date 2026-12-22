@@ -157,9 +157,11 @@ function reset() {
 
 async function request(url,plain=false,priority='auto') {
   try {
-    const response=await fetch(url,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',priority,
-      cache:url.startsWith('https:')?'no-store':'default'});
-    if (response.ok) return await (plain?response.text():response.json());
+    const early=globalThis.scoutReports?.get(url);
+    if (early) globalThis.scoutReports.delete(url);
+    const response=await (early || fetch(url,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',priority,
+      cache:url.startsWith('https:')?'no-store':'default'}));
+    if (response?.ok) return await (plain?response.text():response.json());
   } catch { /* Each service handles its own unavailable state. */ }
   return null;
 }
