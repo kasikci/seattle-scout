@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '21 11 * * *'  # Rebuild all street and service data daily.
-    - cron: '3-58/5 * * * *'  # Update power, water and snow reports.
+    - cron: '3/5 * * * *'  # Update power, water and snow reports.
 
 permissions:
   contents: read
@@ -26,23 +26,26 @@ jobs:
         with:
           persist-credentials: false
       - name: Restore data built on this revision
-        if: github.event.schedule == '3-58/5 * * * *' || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'push' && github.event.schedule != '21 11 * * *'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=5" \
             --jq ".artifacts | map(select(.expired == false and .workflow_run.head_branch == \"main\" and .workflow_run.head_sha == \"$GITHUB_SHA\"))[0].workflow_run.id // empty")
           if [[ -n "$run" ]] && gh run download "$run" -n github-pages -D /tmp/previous; then
-            tar -xf /tmp/previous/artifact.tar -C docs ./addresses ./boundaries.json ./data ./outage-index.json
+            mkdir /tmp/restored
+            tar -xf /tmp/previous/artifact.tar -C /tmp/restored ./addresses ./boundaries.json ./data ./outage-index.json
+            mv /tmp/restored/* docs/
           fi
       - name: Build and verify the release
         run: |
           if [[ -f docs/data/city.json ]] && node -e "process.exit(Date.now()-require('./docs/data/city.json').times.built < 30*3600000 ? 0 : 1)"; then
-            node scripts/outage-index.mjs
+            node scripts/outage-index.mjs || { sleep 10; node scripts/outage-index.mjs; }
             node scripts/pack.mjs
           else
             # Reuse only matching event versions, even on a full rebuild.
-            curl -fsS --max-time 10 https://seattle.bariskasikci.org/outage-index.json -o /tmp/prior.json && cp /tmp/prior.json docs/outage-index.json || true
+            curl -fsS --retry 2 --max-time 10 "https://seattle.bariskasikci.org/outage-index.json?v=$(($(date +%s)/60))" -o /tmp/prior.json && cp /tmp/prior.json docs/outage-index.json || true
             node scripts/build.mjs
           fi
           rustc --test scripts/index.rs -o /tmp/index-test

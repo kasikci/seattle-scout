@@ -19,8 +19,16 @@ function savedRings(storage) {
   try { return JSON.parse((storage??globalThis.sessionStorage)?.getItem(ringsKey)) || {}; }
   catch { return {}; }
 }
-function fetchShape(get,id) {
-  return get(feed+'/'+id+'/polygons');
+// Bound all lookup traffic for a feed, including prefetches and edits to a
+// suggestion. A new Check can finish the next batch using saved versions.
+function fetchShape(get,events,id) {
+  if (!inFlight.has(events)) inFlight.set(events,new Map());
+  const pending=inFlight.get(events);
+  if (!pending.has(id)) {
+    if (pending.size>=8) return;
+    pending.set(id,Promise.resolve(get(feed+'/'+id+'/polygons')).catch(()=>null));
+  }
+  return pending.get(id);
 }
 
 export async function power(site,area,events,get,cancelled,storage) {
@@ -30,13 +38,15 @@ export async function power(site,area,events,get,cancelled,storage) {
   if (region!=='covered' && region!=='network') return unknown();
   // Only extra public shapes are saved. The live feed determines membership
   // and a version change invalidates the corresponding shape.
-  let saved;
+  let saved, limited=false;
   const extra={};
   async function resolve(id,event) {
     const version=boundaryKey(event);
     saved ??= savedRings(storage);
     const cached={rings:version && saved[version]};
-    const polygons=validBoundary(cached)?cached:await (inFlight.get(event)??fetchShape(get,id));
+    const request=validBoundary(cached)?cached:fetchShape(get,events,id);
+    if (!request) limited=true;
+    const polygons=await request;
     if (version && validBoundary(polygons)) extra[version]=polygons.rings;
     return polygons;
   }
@@ -53,6 +63,7 @@ export async function power(site,area,events,get,cancelled,storage) {
     return live('Outage reported','Reported outage in your area',rows,note,'alert');
   }
   if (region==='network') return unknown('The city map may omit outages in underground networks.','Limited map coverage');
+  if (limited) return unknown('Several outage areas changed. Check again to continue or open City Light for the latest map.');
   if (match.status!=='clear') return unknown('At least one report could not be verified, or the location is near a boundary.');
   const total=events.filter(r=>!(Number(r.startTime)>Date.now())).length;
   return live('No outage reported','No reported power outage',[['Active areas checked',String(total)]],note,'good');
@@ -72,7 +83,7 @@ export async function powerFeed(get,boundaries,storage) {
     const saved=savedRings(storage);
     for(const event of missing) {
       if (!validBoundary({rings:saved[boundaryKey(event)]})) {
-        inFlight.set(event,Promise.resolve(fetchShape(get,event.id)).catch(()=>null));
+        fetchShape(get,reportsWithShapes,event.id);
       }
     }
   }

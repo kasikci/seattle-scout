@@ -33,6 +33,15 @@ export async function makeIndex(events, previous, load) {
   return Object.fromEntries(Object.keys(index).sort().map(key => [key, index[key]]));
 }
 
+// Retry transient misses once, retaining every version already verified.
+export async function refreshIndex(events,previous,load) {
+  let index=await makeIndex(events,previous,load);
+  const missing=()=>events.filter(e=>boundaryKey(e) && !index[boundaryKey(e)] && !(e.startTime>Date.now())).length;
+  if (missing()) index=await makeIndex(events,index,load);
+  if (missing()>8) throw Error('Incomplete outage index exceeds the browser request limit');
+  return index;
+}
+
 async function get(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw Error('HTTP ' + response.status);
@@ -67,7 +76,7 @@ export async function refresh(file = 'docs/outage-index.json') {
   ]);
   if (!Array.isArray(events)) throw Error('Invalid outage feed');
   const previous = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({}));
-  const index = await makeIndex(events, previous, async id => {
+  const index = await refreshIndex(events, previous, async id => {
     await wait(150);
     return get(feed + '/' + id + '/polygons').catch(() => null);
   });

@@ -138,3 +138,31 @@ test('a completed live power check skips the second citywide polygon scan',async
   const result=await recentReports(site,null,data,{},now,id=>id==='water');
   assert.deepEqual(Object.keys(result),['water']);
 });
+
+test('a late refresh caps boundary traffic across matches and never clears incomplete coverage',async()=>{
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const pins=Array.from({length:53},(_,id)=>({id,lastUpdatedTime:1}));
+  const outside={rings:[[[0,0],[1,1],[1,0]]]};
+  let calls=0;
+  const get=async()=>{calls++;return outside;};
+  for(let i=0;i<2;i++) {
+    const result=await power(site,area,pins,get);
+    assert.equal(result.state,'unknown');
+    assert.match(result.note,/City Light/);
+    assert.ok(calls<=8);
+  }
+  assert.equal((await power(site,area,[...pins,{polygons:geometry}],get)).tone,'alert');
+});
+
+test('a manual live check reuses verified versions and can finish a backlog',async()=>{
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const pins=Array.from({length:10},(_,id)=>({id,lastUpdatedTime:1}));
+  let saved,calls=0;
+  const store={getItem:()=>saved,setItem:(_,s)=>{saved=s;}};
+  const get=async()=>{calls++;return {rings:[[[0,0],[1,1],[1,0]]]};};
+  const check=()=>power(site,area,pins.slice(),get,undefined,store);
+  assert.equal((await check()).state,'unknown');
+  assert.equal(calls,8);
+  assert.equal((await check()).tone,'good');
+  assert.equal(calls,10);
+});

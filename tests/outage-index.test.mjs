@@ -59,3 +59,18 @@ test('missing or truncated live layers cannot become empty city snapshots',async
   assert.equal(result.water,null);
   assert.equal(result.snow,null);
 });
+
+test('a refresh retries only missing shapes and rejects an unusable index',async()=>{
+  const {refreshIndex}=await import('../scripts/outage-index.mjs');
+  const reports=[pin,{...pin,id:22}];
+  const calls=[];
+  const data=await refreshIndex(reports,{},async id=>{
+    calls.push(id);
+    return id===22 && calls.length===2 ? null : polygons;
+  });
+  assert.equal(Object.keys(data).length,2);
+  assert.deepEqual(calls,[21,22,22]);
+  const backlog=Array.from({length:9},(_,id)=>({...pin,id}));
+  await assert.rejects(refreshIndex(backlog,{},async()=>null),/incomplete/i);
+  assert.deepEqual(await refreshIndex([],{},async()=>null),{});
+});
