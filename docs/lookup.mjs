@@ -42,7 +42,7 @@ export function candidates(text, number) {
   const addresses = new Map();
   for (const row of text.split('\n')) {
     if (parseInt(row, 10) !== number) continue;
-    const [street, city, alias, zip, north, west, facts] = row.split('\t');
+    const [street, city, alias, zip, north, west, facts, covered] = row.split('\t');
     const point = [(-122000000 - Number(west)) / 1e6, (47000000 + Number(north)) / 1e6];
     if (!point.every(Number.isFinite)) throw Error('Invalid address point');
     const label = titleCase(street) + ', ' + (city ? city + ', ' : '') + ('WA ' + zip).trim();
@@ -52,10 +52,11 @@ export function candidates(text, number) {
       // Multiple buildings can share one street address. Include all of them
       // in the existing boundary uncertainty check instead of guessing one.
       const distance = Math.hypot((point[0] - existing.point[0]) * 74000, (point[1] - existing.point[1]) * 111000);
+      existing.covered=false;
       if (existing.facts !== facts) existing.facts = null;
       existing.accuracy = Math.max(existing.accuracy, distance);
     } else {
-      addresses.set(key, { label, point, facts, accuracy: 0, street: normalize(street), city: normalize(city), alias: normalize(alias), zip });
+      addresses.set(key, { label, point, facts, covered:covered==='1', accuracy: 0, street: normalize(street), city: normalize(city), alias: normalize(alias), zip });
     }
   }
   return [...addresses.values()];

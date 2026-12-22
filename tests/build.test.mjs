@@ -36,6 +36,7 @@ test('the built index resolves the Space Needle and flags downtown network cover
     const [match] = matches(rows, number + ' ' + street + ', Seattle');
     assert.ok(match.exact);
     assert.equal(coverage(match.point, area), status);
+    assert.equal(match.covered,status==='covered');
   }
 });
 
@@ -115,10 +116,12 @@ test('the release preloads the same water and snow URLs that the app checks', ()
 
 test('shared reference data starts before script initialization',()=>{
   const head=readFileSync('dist/index.html','utf8').split('<style>')[0];
-  for(const path of ['./data/city.json','./boundaries.json','./outage-index.json?v=']) {
+  for(const path of ['./data/city.json','./data/reports.json?v=']) {
     assert.ok(head.includes(path),path);
   }
   assert.ok(!head.includes('./addresses/'));
+  assert.ok(!head.includes('./boundaries.json'),'service map is only a fallback for unchecked points');
+  assert.ok(!head.includes('./outage-index.json'),'full polygons load only if needed');
 });
 
 test('the Ballard Branch library benchmark matches built service flags and neighboring records', async () => {
@@ -152,4 +155,18 @@ test('release policy covers the exact scripts and stylesheet and restricts data 
     assert.deepEqual(sources(tag+'-src'),matches.map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'"));
   }
   assert.doesNotMatch(html,/\sstyle="|unsafe-inline|unsafe-eval/);
+});
+
+test('smaller outage files preserve every original full-precision ring and version',()=>{
+  const expected=JSON.parse(read('outage-index.json'));
+  let count=0;
+  for(let part=0;part<32;part++) {
+    const file=JSON.parse(readFileSync('dist/power/'+part+'.json','utf8'));
+    for (const [key,rings] of Object.entries(file)) {
+      assert.equal(Number(key.split(':')[0])%32,part);
+      assert.deepEqual(rings,expected[key]);
+      count++;
+    }
+  }
+  assert.equal(count,Object.keys(expected).length);
 });

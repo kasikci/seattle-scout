@@ -49,11 +49,21 @@ async function get(url) {
 }
 
 // Public, citywide data only. Geometry stays in the versioned index.
-export function snapshot(at,events,water,layers) {
+export function snapshot(at,events,water,layers,index={}) {
   const complete = data => Array.isArray(data?.features) && !data.error && !data.exceededTransferLimit;
   const power = events.every(boundaryKey) ? events.map(event=>{
     const {id,startTime,lastUpdatedTime,longitude,latitude,numPeople,cause,etrTime}=event;
-    return {id,startTime,lastUpdatedTime,longitude,latitude,numPeople,cause,etrTime};
+    const rings=index[boundaryKey(event)];
+    let box;
+    if (validBoundary({rings})) {
+      let west=180,south=90,east=-180,north=-90;
+      for(const ring of rings) for(const [x,y] of ring) {
+        west=Math.min(west,x); east=Math.max(east,x);
+        south=Math.min(south,y); north=Math.max(north,y);
+      }
+      box=[Math.floor(west*1000),Math.floor(south*1000),Math.ceil(east*1000),Math.ceil(north*1000)];
+    }
+    return {id,startTime,lastUpdatedTime,longitude,latitude,numPeople,cause,etrTime,box};
   }) : null;
   const outages = complete(water) ? {features:water.features.map(({attributes,geometry})=>{
     const {OUTAGE_STATUS,REASON,ESTIMATED_END_DATE,ESTIMATED_START_DATE}=attributes||{};
@@ -84,7 +94,7 @@ export async function refresh(file = 'docs/outage-index.json') {
   const dir=join(dirname(file),'data');
   await mkdir(dir,{recursive:true});
   await writeAtomic(file,index);
-  await writeAtomic(join(dir,'reports.json'),snapshot(at,events,water,tracks));
+  await writeAtomic(join(dir,'reports.json'),snapshot(at,events,water,tracks,index));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await refresh();

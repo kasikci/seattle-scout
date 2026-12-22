@@ -1,6 +1,6 @@
 import { addressShard, candidates, houseNumber, matches } from './lookup.mjs?v=1';
 import { bathrooms, bins, council, day, localDate, nearby, unknown, zone } from './services.mjs';
-import { power, powerFeed, recentReports, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
+import { areaCatalog, power, powerFeed, recentReports, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
 import { tile } from './geo.mjs';
 import { sources, waterFeed } from './sources.mjs';
 
@@ -196,11 +196,13 @@ function prepare() {
     // minute, then validate timestamp and event versions before using them.
     const at=Date.now();
     const version='?v='+Math.floor(at/60000);
-    const index=request('./outage-index.json'+version);
-    pending={at,index,snapshot:request('./data/reports.json'+version,false,'low'),
+    const snapshot=request('./data/reports.json'+version);
+    const index=snapshot.then(data=>areaCatalog(data,part=>
+      request((part==null?'./outage-index.json':'./power/'+part+'.json')+version)));
+    pending={at,index,snapshot,
       power:powerFeed(request,index).catch(()=>null),
       water:request(waterFeed),snow:snowFeed(request),
-      meta:request('./data/city.json'),area:request('./boundaries.json')};
+      meta:request('./data/city.json')};
   }
   return pending;
 }
@@ -212,8 +214,9 @@ function prepareMatch(batch,item) {
     batch.match=match;
     match.local=request('./data/'+tile(item.point)+'.json',false,'high');
     const cancelled=()=>batch.match!==match || (pending!==batch && match.version!==revision);
-    match.power=Promise.all([batch.area,batch.power])
-      .then(([area,events])=>power(item,area,events,request,cancelled))
+    match.area=item.covered?null:(batch.area??=request('./boundaries.json'));
+    match.power=Promise.all([match.area,batch.power])
+      .then(([area,events])=>power(item,area,events,request,cancelled,undefined,batch.index))
       .catch(()=>unknown());
   }
   batch.match.version=revision;
@@ -265,7 +268,7 @@ function select(item,{save=true}={}) {
   task(['snow'],snowLayers(point,batch.snow,request),data=>update('snow',snow(point,data),checked));
   if (save) {
     const waiting=id=>answers.get(id).state==='loading';
-    Promise.all([batch.area,batch.snapshot,batch.index]).then(async ([area,data,index])=>{
+    Promise.all([match.area,batch.snapshot,batch.index]).then(async ([area,data,index])=>{
       if (!current()) return;
       const initial=await recentReports(item,area,data,index,Date.now(),waiting);
       if (!current()) return;
@@ -317,6 +320,11 @@ async function lookup(submit) {
     if (pending) pending.match=null;
     if (submit) message('Enter a house number and street, like 400 Broad St.');
     return;
+  }
+  // Avoid downloading a different group for every digit of a house number.
+  if (!submit && /^\d+$/.test(query)) {
+    await new Promise(done=>setTimeout(done,200));
+    if (version!==revision || document.activeElement!==input) return;
   }
   const file=addresses(number);
   if (query.includes(' ')) prepare();

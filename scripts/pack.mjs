@@ -22,7 +22,7 @@ const feeds=JSON.stringify([waterFeed,...snowFeed(url=>url)]);
 const early=`globalThis.scoutReports=new Map(${feeds}.map(url=>[
     url,fetch(url,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)}).catch(()=>null)
   ]))
-  for (const url of ['./outage-index.json?v='+Math.floor(Date.now()/60000),'./boundaries.json','./data/city.json']) {
+  for (const url of ['./data/reports.json?v='+Math.floor(Date.now()/60000),'./data/city.json']) {
     globalThis.scoutReports.set(url,fetch(url,{credentials:"omit",signal:AbortSignal.timeout(15000)}).catch(()=>null))
   }`;
 const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpriority="high">
@@ -44,4 +44,12 @@ mkdirSync('dist',{recursive:true});
 for (const name of ['addresses','data','boundaries.json','outage-index.json']) {
   cpSync('docs/'+name,'dist/'+name,{recursive:true});
 }
+// Preserve the full index for builds and older clients. A lookup normally
+// needs no rings, or at most one small group of exact, versioned shapes.
+const groups=Array.from({length:32},()=>({}));
+for(const [key,rings] of Object.entries(JSON.parse(read('outage-index.json')))) {
+  groups[Number(key.split(':')[0])%32][key]=rings;
+}
+mkdirSync('dist/power',{recursive:true});
+groups.forEach((group,i)=>writeFileSync('dist/power/'+i+'.json',JSON.stringify(group)));
 writeFileSync('dist/index.html',html);

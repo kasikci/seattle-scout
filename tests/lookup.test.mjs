@@ -173,3 +173,10 @@ test('retains route info but suppresses conflicting building results', () => {
   assert.equal(candidates(first,100)[0].facts,'111A213');
   assert.equal(candidates(first+'\n'+second,100)[0].facts,null);
 });
+
+test('only single points with prechecked coverage skip the City Light service map',()=>{
+  const row=rows.split('\n')[0]+'\t333A7131\t1';
+  assert.equal(candidates(row,400)[0].covered,true);
+  assert.equal(candidates(rows,400)[0].covered,false);
+  assert.equal(candidates(row+'\n'+row.replace('620493','620492'),400)[0].covered,false);
+});

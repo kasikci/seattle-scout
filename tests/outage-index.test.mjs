@@ -74,3 +74,13 @@ test('a refresh retries only missing shapes and rejects an unusable index',async
   await assert.rejects(refreshIndex(backlog,{},async()=>null),/incomplete/i);
   assert.deepEqual(await refreshIndex([],{},async()=>null),{});
 });
+
+test('snapshot boxes round outward around every verified ring, never a pin or unverified geometry',async()=>{
+  const {snapshot}=await import('../scripts/outage-index.mjs');
+  const next={...pin,id:22};
+  const rings=[...polygons.rings,[[-122.10001,47.21111],[-122.10002,47.8],[-122.09111,47.7]]];
+  const index={[boundaryKey(pin)]:rings,[boundaryKey(next)]:[[]]};
+  const data=snapshot(10,[pin,next],null,[],index);
+  assert.deepEqual(data.power[0].box,[-122300,47211,-122091,47800]);
+  assert.equal(data.power[1].box,undefined);
+});

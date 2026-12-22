@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { coverage } from '../docs/outages.mjs';
 import { areas } from './areas.mjs';
 import { cell, tile } from '../docs/geo.mjs';
 
@@ -18,6 +19,7 @@ const lookups = [
   areas(read('water'),()=>1),
   areas(neighborhoods,(_,index)=>index,0),
 ];
+const serviceArea=JSON.parse(readFileSync('docs/boundaries.json','utf8'));
 const tiles = new Map();
 mkdirSync('docs/data',{recursive:true});
 for (const name of readdirSync('docs/addresses')) {
@@ -29,6 +31,7 @@ for (const name of readdirSync('docs/addresses')) {
     const [trash,yard,recycle,district,water,area]=lookups.map(find=>find(x,y));
     // Keep these facts in the address row so a new release cannot desync parallel indexes.
     cols.push(trash+yard+recycle.padEnd(2,'?')+district+water+area);
+    if (cols[1].toUpperCase()==='SEATTLE' && coverage([x,y],serviceArea)==='covered') cols.push('1');
     return cols.join('\t');
   });
   writeFileSync(file,rows.join('\n')+'\n');

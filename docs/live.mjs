@@ -31,9 +31,45 @@ function fetchShape(get,events,id) {
   return pending.get(id);
 }
 
-export async function power(site,area,events,get,cancelled,storage) {
-  if (!area || !Array.isArray(events)) return unknown();
-  const region = coverage(site.point,area,site.accuracy);
+// Only the matching live version can use a box as proof of exclusion.
+// The timestamp limit still applies independently to provisional answers.
+export function areaCatalog(data,load) {
+  const boxes=new Map();
+  for(const event of Array.isArray(data?.power)?data.power:[]) {
+    const key=boundaryKey(event), b=event?.box;
+    if (key && Array.isArray(b) && b.length===4 && b.every(Number.isSafeInteger) &&
+        b[0]<b[2] && b[1]<b[3] && b[0]>=-180000 && b[2]<=180000 && b[1]>=-90000 && b[3]<=90000)
+      boxes.set(key,b);
+  }
+  if (!boxes.size) return load();
+  const files=new Map();
+  return {boxes,load(part){
+    if (!files.has(part)) files.set(part,load(part));
+    return files.get(part);
+  }};
+}
+
+async function relevant(site,events,index) {
+  if (!index?.boxes) return withBoundaries(events,index);
+  const [x,y]=site.point;
+  const dx=(site.accuracy??0)/74000,dy=(site.accuracy??0)/111000;
+  const parts=new Set();
+  const local=events.filter(event=>{
+    if (event?.polygons) return true;
+    const b=index.boxes.get(boundaryKey(event));
+    if (!b) return true;
+    if (x+dx<b[0]/1000 || y+dy<b[1]/1000 || x-dx>b[2]/1000 || y-dy>b[3]/1000) return false;
+    parts.add(event.id%32);
+    return true;
+  });
+  if (!parts.size) return local;
+  const rings=parts.size>4?await index.load():Object.assign({},...await Promise.all([...parts].map(index.load)));
+  return withBoundaries(local,rings);
+}
+
+export async function power(site,area,events,get,cancelled,storage,index) {
+  if (!Array.isArray(events)) return unknown();
+  const region = site.covered && site.accuracy===0 ? 'covered' : area && coverage(site.point,area,site.accuracy);
   if (region==='edge' || region==='outside') return unknown('Near or outside the mapped City Light service boundary.','Check coverage');
   if (region!=='covered' && region!=='network') return unknown();
   // Only extra public shapes are saved. The live feed determines membership
@@ -50,7 +86,9 @@ export async function power(site,area,events,get,cancelled,storage) {
     if (version && validBoundary(polygons)) extra[version]=polygons.rings;
     return polygons;
   }
-  const match=await checkReports(site.point,events,site.accuracy,resolve,cancelled);
+  const local=index && events.some(e=>!e?.polygons)?await relevant(site,events,await index):events;
+  if (!get && !local.every(e=>validBoundary(e?.polygons))) return unknown();
+  const match=await checkReports(site.point,local,site.accuracy,resolve,cancelled);
   if (Object.keys(extra).length && !cancelled?.()) {
     try { (storage??globalThis.sessionStorage)?.setItem(ringsKey,JSON.stringify(extra)); } catch { /* Optional cache. */ }
   }
@@ -74,11 +112,13 @@ export async function powerFeed(get,boundaries,storage) {
   const index=boundaries||get('./outage-index.json');
   const events=await reports;
   if (!Array.isArray(events) || events.every(e=>e?.polygons)) return events;
-  const reportsWithShapes=withBoundaries(events,await index);
+  const catalog=await index;
+  const reportsWithShapes=catalog?.boxes?events:withBoundaries(events,catalog);
   // A few changed reports can be fetched while the address is still loading.
   // Leave larger backlogs to the bounded, cancellable check after matching.
   const now=Date.now();
-  const missing=reportsWithShapes.filter(e=>!e?.polygons && boundaryKey(e) && !(Number(e.startTime)>now));
+  const missing=reportsWithShapes.filter(e=>!e?.polygons && boundaryKey(e) &&
+    !catalog?.boxes?.has(boundaryKey(e)) && !(Number(e.startTime)>now));
   if (missing.length && missing.length<=4) {
     const saved=savedRings(storage);
     for(const event of missing) {
@@ -177,11 +217,8 @@ export async function recentReports(site,area,data,index,now=Date.now(),waiting=
   const answers={};
   if (!Number.isSafeInteger(data?.at) || data.at>now || now-data.at>=300000) return answers;
   if (waiting('power') && Array.isArray(data.power)) {
-    const events=withBoundaries(data.power,index);
-    if (events.every(e=>validBoundary(e?.polygons))) {
-      const result=await power(site,area,events,async()=>null);
-      if (result.state==='ready') answers.power=result;
-    }
+    const result=await power(site,area,data.power,null,undefined,undefined,index);
+    if (result.state==='ready') answers.power=result;
   }
   if (waiting('water')) {
     const waterResult=water(site,data.water,now);

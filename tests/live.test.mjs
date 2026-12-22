@@ -166,3 +166,57 @@ test('a manual live check reuses verified versions and can finish a backlog',asy
   assert.equal((await check()).tone,'good');
   assert.equal(calls,10);
 });
+
+test('only an exact version outside its full bounds can skip the polygon file',async()=>{
+  const {areaCatalog}=await import('../docs/live.mjs');
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const pin={id:71,lastUpdatedTime:9};
+  const distant={...pin,box:[-121000,47000,-120000,48000]};
+  let downloads=0;
+  const catalog=areaCatalog({power:[distant]},()=>{downloads++;return {};});
+  const get=async url=>url.endsWith('events')?[pin]:assert.fail('unexpected geometry request');
+  const events=await powerFeed(get,catalog);
+  assert.equal((await power(site,area,events,get,undefined,undefined,catalog)).tone,'good');
+  assert.equal(downloads,0);
+  const {recentReports}=await import('../docs/live.mjs');
+  const snapshot=await recentReports(site,area,{at:now,power:[distant]},catalog,now);
+  assert.deepEqual(snapshot.power.rows,[['Active areas checked','1']]);
+  const updated=[{...pin,lastUpdatedTime:10}];
+  assert.equal((await power(site,area,updated,async()=>geometry,undefined,undefined,catalog)).tone,'alert');
+  assert.equal((await power(site,area,[{...pin,polygons:geometry}],get,undefined,undefined,catalog)).tone,'alert');
+});
+
+test('a point within the accuracy margin loads exact rings once and live checks use the same file',async()=>{
+  const {areaCatalog,recentReports}=await import('../docs/live.mjs');
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const pin={id:71,lastUpdatedTime:9,box:[-122349,47000,-122100,48000]};
+  const data={power:[pin],at:now};
+  const near={...site,accuracy:80};
+  let loads=0;
+  const rings=[[[-122.349,47.615],[-122.34,47.615],[-122.349,47.625]]];
+  const catalog=areaCatalog(data,async part=>{
+    assert.equal(part,71%32);
+    loads++;
+    return {'71:9::::':rings};
+  });
+  const answer=await power(near,area,[pin],async()=>assert.fail(),undefined,undefined,catalog);
+  assert.equal(answer.state,'unknown');
+  assert.equal((await recentReports(near,area,data,catalog,now)).power,undefined);
+  assert.equal(loads,1);
+});
+
+test('missing and malformed box data requires verified geometry',async()=>{
+  const {areaCatalog}=await import('../docs/live.mjs');
+  for(const box of [undefined,[],[1,2,0,0],[1,2,3,NaN]]) {
+    let calls=0;
+    await areaCatalog({power:[{id:7,lastUpdatedTime:9,box}]},()=>{calls++;return null;});
+    assert.equal(calls,1);
+  }
+});
+
+test('prechecked service coverage is only valid for a single precise point',async()=>{
+  const covered={...site,covered:true};
+  assert.equal((await power(covered,null,[])).tone,'good');
+  assert.equal((await power({...covered,accuracy:2},null,[])).state,'unknown');
+  assert.equal((await power(site,null,[])).state,'unknown');
+});

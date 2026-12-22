@@ -16,7 +16,7 @@ async function verify(browser,width) {
   page.on('request',req=>requests.push(decodeURIComponent(req.url())));
   let hold=Promise.withResolvers();
   await page.route('**/data/reports.json*',route=>route.fulfill({json:{
-    at:Date.now()-90000,power:[],water:{features:[]},snow:Array(3).fill({features:[]}),
+    at:Date.now()-90000,power:[{id:13,lastUpdatedTime:1,box:[1000,2000,1100,2100]}],water:{features:[]},snow:Array(3).fill({features:[]}),
   }}));
   await page.route(/^https:/,async route=>{
     const url=route.request().url();
@@ -47,9 +47,11 @@ async function verify(browser,width) {
   await input.press('Enter');
   await page.getByText(/No match/).waitFor();
   const tiles=()=>requests.filter(u=>/\/data\/\d+-\d+\.json/.test(u));
-  await input.fill('5614 2');
+  await input.fill('');
+  await input.pressSequentially('5614 2',{delay:45});
   await page.getByRole('option').first().waitFor();
   assert.equal(tiles().length,0,'ambiguous input requests no area');
+  assert.equal(requests.filter(u=>u.includes('/addresses/')).length,2,'only the invalid and final number groups are needed');
   await input.fill('5614 22nd Ave NW');
   await page.getByRole('option',{name:firstPlace}).first().waitFor();
   assert.equal(tiles().length,1,'an exact match starts the area download before selection');
@@ -67,7 +69,9 @@ async function verify(browser,width) {
   await ready();
   assert.equal(requests.filter(u=>u.endsWith('/scl/map/events')).length,1,'one power feed per check');
   assert.equal(tiles().length,1,'selection reuses the pending area download');
-  for(const file of ['city.json','boundaries.json','outage-index.json']) {
+  assert.equal(requests.filter(u=>u.includes('/outage-index.json')).length,0,'no full polygons for excluded areas');
+  assert.equal(requests.filter(u=>u.includes('/boundaries.json')).length,0,'prechecked coverage skips the map');
+  for(const file of ['city.json','reports.json']) {
     assert.equal(requests.filter(u=>u.includes('/'+file)).length,1,'one request for '+file);
   }
   assert.equal(shapes(),1,'confirmation shares the same missing boundary');

@@ -19,22 +19,29 @@ async function run(browser,trial) {
   const page=await browser.newPage({viewport:{width:1366,height:900},timezoneId:'America/Los_Angeles'});
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
-  let bytes=0, requests=0;
+  let bytes=0, siteBytes=0, requests=0;
+  const siteRequests=new Set();
   let cache={},feedCache=[];
-  cdp.on('Network.responseReceived',({response:r})=>{
+  cdp.on('Network.responseReceived',({requestId,response:r})=>{
     const label=resource(r.url);
     if(new URL(r.url).origin!==new URL(url).origin) {
       if(r.fromDiskCache || r.fromServiceWorker) feedCache.push(label);
       return;
     }
+    siteRequests.add(requestId);
     const header=name=>Object.entries(r.headers).find(([key])=>key.toLowerCase()===name)?.[1];
     cache[label]=r.fromDiskCache?'browser':header('x-cache')||'unreported';
   });
-  cdp.on('Network.loadingFinished',event=>{bytes+=event.encodedDataLength;requests++;});
+  cdp.on('Network.loadingFinished',event=>{
+    if (siteRequests.delete(event.requestId)) siteBytes+=event.encodedDataLength;
+    bytes+=event.encodedDataLength;
+    requests++;
+  });
   page.on('pageerror',error=>console.error('Script error:',error.message));
   page.on('requestfailed',r=>console.error('Failed request',new URL(r.url()).hostname,r.failure()?.errorText));
   for (const mode of ['cold','repeat']) {
-    bytes=requests=0;
+    bytes=siteBytes=requests=0;
+    siteRequests.clear();
     cache={};
     feedCache=[];
     const data={trial,mode,utc:new Date().toISOString(),chrome:browser.version()};
@@ -110,6 +117,7 @@ async function run(browser,trial) {
     data.statuses=statuses;
     data.all=Math.max(...Object.values(data.services));
     data.bytes=bytes;
+    data.siteBytes=siteBytes;
     data.requests=requests;
     const trace=await page.evaluate(()=>({
       option:window.optionShown,
