@@ -155,9 +155,9 @@ function reset() {
   message();
 }
 
-async function request(url,plain=false) {
+async function request(url,plain=false,priority='auto') {
   try {
-    const response=await fetch(url,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',
+    const response=await fetch(url,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',priority,
       cache:url.startsWith('https:')?'no-store':'default'});
     if (response.ok) return await (plain?response.text():response.json());
   } catch { /* Each service handles its own unavailable state. */ }
@@ -166,7 +166,7 @@ async function request(url,plain=false) {
 const addressFiles=new Map();
 async function addresses(number) {
   const key=addressShard(number);
-  if (!addressFiles.has(key)) addressFiles.set(key,request('./addresses/'+key+'.txt?v=1',true));
+  if (!addressFiles.has(key)) addressFiles.set(key,request('./addresses/'+key+'.txt?v=1',true,'high'));
   const file=await addressFiles.get(key);
   if (!file) { addressFiles.delete(key); return null; }
   return candidates(file,number);
@@ -181,12 +181,27 @@ function prepare() {
     const at=Date.now();
     const version='?v='+Math.floor(at/60000);
     const index=request('./outage-index.json'+version);
-    pending={at,index,snapshot:request('./data/reports.json'+version),
+    pending={at,index,snapshot:request('./data/reports.json'+version,false,'low'),
       power:powerFeed(request,index).catch(()=>null),
       water:request(waterFeed),snow:snowFeed(request),
       meta:request('./data/city.json'),area:request('./boundaries.json')};
   }
   return pending;
+}
+// Overlap the shared tile and any missing City Light boundaries with
+// confirmation. Keep the results private until the matching item is selected.
+function prepareMatch(batch,item) {
+  if (batch.match?.item.label!==item.label) {
+    const match={item,version:revision};
+    batch.match=match;
+    match.local=request('./data/'+tile(item.point)+'.json',false,'high');
+    const cancelled=()=>batch.match!==match || (pending!==batch && match.version!==revision);
+    match.power=Promise.all([batch.area,batch.power])
+      .then(([area,events])=>power(item,area,events,request,cancelled))
+      .catch(()=>unknown());
+  }
+  batch.match.version=revision;
+  return batch.match;
 }
 function select(item,{save=true}={}) {
   const version=++revision;
@@ -204,7 +219,7 @@ function select(item,{save=true}={}) {
   const batch=prepare();
   pending=null;
   const meta=batch.meta;
-  const areaFile=request('./data/'+tile(point)+'.json');
+  const match=prepareMatch(batch,item);
   const started=Date.now();
   function task(ids,promise,apply) {
     promise.then(data=>{
@@ -223,7 +238,7 @@ function select(item,{save=true}={}) {
     update('council',council(item.facts,data),snapshot);
     update('restrooms',bathrooms(point,data),'Park inventory updated '+localDate(times.restrooms));
   });
-  task(['parking','potholes','permits'],Promise.all([areaFile,meta]),([file,data])=>{
+  task(['parking','potholes','permits'],Promise.all([match.local,meta]),([file,data])=>{
     for (const [id,answer] of Object.entries(nearby(point,file,data))) {
       update(id,answer,'Snapshot '+stamp(file.built));
     }
@@ -241,8 +256,7 @@ function select(item,{save=true}={}) {
     }).catch(()=>{}); // The direct checks below always finish independently.
   }
   const checked='Checked '+stamp(batch.at);
-  task(['power'],Promise.all([batch.area,batch.power])
-    .then(([area,events])=>power(item,area,events,request,()=>!current())),answer=>update('power',answer,checked));
+  task(['power'],match.power,answer=>update('power',answer,checked));
   task(['water'],batch.water,data=>update('water',water(item,data),checked));
   task(['snow'],snowLayers(point,batch.snow,request),data=>update('snow',snow(point,data),checked));
 }
@@ -283,6 +297,7 @@ async function lookup(submit) {
   message();
   const number=houseNumber(query);
   if (!number || (submit && !query.includes(' '))) {
+    if (pending) pending.match=null;
     if (submit) message('Enter a house number and street, like 400 Broad St.');
     return;
   }
@@ -292,7 +307,10 @@ async function lookup(submit) {
   if (version!==revision || (!submit && document.activeElement!==input)) return;
   if (!rows) return message('Couldn’t load the address index. Try again.');
   const found=matches(rows,query).filter(row=>row.city==='SEATTLE');
-  if (submit && found[0]?.exact && !found[1]?.exact) return select(found[0]);
+  if (found[0]?.exact && !found[1]?.exact) {
+    if (submit) return select(found[0]);
+    prepareMatch(prepare(),found[0]);
+  } else if (pending) pending.match=null;
   if (submit) {
     input.focus();
     message(found.length?'Choose your address below.':'No match. Check the address and direction. Only Seattle addresses are indexed.');
@@ -401,7 +419,7 @@ $('.saved-button').onclick=event=>{
 $('.how').onclick=event=>{
   if (!flyout(event.currentTarget,'How it works')) return;
   popup.append(node('p','Check one Seattle address for all nine services. Open a result for details and the city source. Press Check again to refresh live reports.'),
-    node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
+    node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
     node('p','Checked addresses are saved automatically in this browser, most recent first. Anyone using this browser profile can see them. Tap the filled bookmark to forget a place.'),
     node('p','Independent estimates only. City reports can lag. Public data from Seattle, Seattle City Light and King County GIS. Do not resell King County data.'),
     link('King County data terms ↗','https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights'));

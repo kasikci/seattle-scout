@@ -3,6 +3,8 @@
 import { readFileSync, writeFileSync, cpSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { feed } from '../docs/outages.mjs';
+import { snowFeed } from '../docs/live.mjs';
+import { waterFeed } from '../docs/sources.mjs';
 const read=name=>readFileSync('docs/'+name,'utf8');
 const modules=['lookup','geo','services','outages','sources','live','app'];
 const js=modules.map((name,i)=>read(name+'.mjs').replace(
@@ -13,9 +15,11 @@ const js=modules.map((name,i)=>read(name+'.mjs').replace(
   })).join('\n');
 if (/^import\b/m.test(js) || /<\/script/i.test(js)) throw Error('Unsupported inline script');
 execFileSync(process.execPath,['--check','--input-type=module'],{input:js});
+const preload=[feed,waterFeed,...snowFeed(url=>url)].map(url=>
+  '<link rel="preload" as="fetch" href="'+url.replaceAll('&','&amp;')+'" crossorigin fetchpriority="high">').join('\n  ');
 const html=read('index.html')
-  .replace(/^  <link rel="modulepreload".*\n/gm,'')
-  .replace(/<link rel="stylesheet".*?>/,()=>'<link rel="preload" as="fetch" href="'+feed+'" crossorigin fetchpriority="high">\n  <style>\n'+read('style.css')+'</style>')
+  .replace(/^  <link rel="(?:modulepreload|preconnect)".*\n/gm,'')
+  .replace(/<link rel="stylesheet".*?>/,()=>preload+'\n  <style>\n'+read('style.css')+'</style>')
   .replace(/<script type="module" src=".*?"><\/script>/,()=>'<script type="module">\n'+js+'</script>');
 if (!html.includes(js) || !html.includes('<style>')) throw Error('Missing styles or script');
 mkdirSync('dist',{recursive:true});

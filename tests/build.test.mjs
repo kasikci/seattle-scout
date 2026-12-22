@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addressShard, matches, candidates } from '../docs/lookup.mjs';
 import { coverage, feed } from '../docs/outages.mjs';
+import { snowFeed } from '../docs/live.mjs';
+import { waterFeed } from '../docs/sources.mjs';
 
 const read = file => readFileSync('docs/' + file, 'utf8');
 const addresses = number => candidates(read('addresses/' + addressShard(number) + '.txt'), number);
@@ -101,6 +103,13 @@ test('the release starts the power feed before inline styles and scripts', () =>
   const page = readFileSync('dist/index.html','utf8');
   const head = page.slice(0,page.indexOf('<style>'));
   assert.ok(head.includes('<link rel="preload" as="fetch" href="'+feed+'" crossorigin'));
+});
+
+test('the release preloads the same water and snow URLs that the app checks', () => {
+  const head = readFileSync('dist/index.html','utf8').split('<style>')[0];
+  const links = [...head.matchAll(/<link rel="preload" as="fetch" href="([^"]+)" crossorigin/g)];
+  assert.deepEqual(links.map(match=>match[1].replaceAll('&amp;', '&')),
+    [feed,waterFeed,...snowFeed(url=>url)]);
 });
 
 test('the built service flags and neighboring records match one release', async () => {
