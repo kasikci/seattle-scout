@@ -13,7 +13,7 @@ const js=modules.map((name,i)=>read(name+'.mjs').replace(
   (_,names,from)=>{
     if (!modules.slice(0,i).includes(from) || names.includes(' as ')) throw Error('Unsupported import in '+name);
     return '';
-  })).join('\n');
+  })).join('\n').replace(/^ *\/\/.*\n/gm,'').replace(/^ +/gm,'');
 if (/^import\b/m.test(js) || /<\/script/i.test(js)) throw Error('Unsupported inline script');
 execFileSync(process.execPath,['--check','--input-type=module'],{input:js});
 // ArcGIS permits 30s of caching. Fetch once per navigation, bypassing

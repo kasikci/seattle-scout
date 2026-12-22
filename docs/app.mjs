@@ -23,7 +23,15 @@ const grid = $('.services');
 const mark = $('.mark');
 const rail = $('.rail');
 const savedKey = 'seattle-lookup:places';
+const privateKey = 'seattle-lookup:private';
+const privacy = $('#private');
+try { privacy.checked=sessionStorage.getItem(privateKey)==='1'; } catch { /* Tab storage is optional. */ }
+function showPrivacy() {
+  $('.saved-button').hidden=privacy.checked;
+  $('#save-note').textContent=privacy.checked?'No addresses saved in this tab':'This browser saves addresses';
+}
 function readSaved() {
+  if (privacy.checked) return [];
   try {
     const places=JSON.parse(localStorage.getItem(savedKey));
     if (Array.isArray(places)) return places.filter(s=>typeof s==='string' && s.length<=160);
@@ -59,7 +67,7 @@ function message(text='') {
   $('.message').textContent=text;
 }
 function syncMark() {
-  mark.hidden=!site;
+  mark.hidden=!site || privacy.checked;
   const on=saved.includes(site?.label);
   mark.setAttribute('aria-pressed',String(on));
   mark.setAttribute('aria-label',on?'Remove from saved places':'Save this address on this device');
@@ -218,7 +226,7 @@ function select(item,{save=true}={}) {
   input.value=item.label.split(',')[0];
   site=item;
   message();
-  if (save) setSaved(item.label,true);
+  if (save && !privacy.checked) setSaved(item.label,true);
   syncMark();
   showHeading();
   for (const id of values.keys()) update(id,{state:'loading',value:'Checking…'});
@@ -359,6 +367,20 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('pointerdown',event=>{
   if(!event.target.closest('.lookup,nav,#sl-fly')) dismiss();
 });
+function clearSearch() {
+  revision++;
+  dismiss();
+  popup.replaceChildren();
+  reset();
+  input.value='';
+}
+privacy.onchange=()=>{
+  clearSearch();
+  saved=readSaved();
+  showPrivacy();
+  try { sessionStorage.setItem(privateKey,privacy.checked?'1':'0'); }
+  catch { message('This browser cannot remember the setting after reload.'); }
+};
 function setSaved(label,keep) {
   saved=readSaved();
   if (keep && saved[0]===label) return true;
@@ -406,6 +428,17 @@ function flyout(button,title) {
 $('.saved-button').onclick=event=>{
   if (!flyout(event.currentTarget,'Saved places')) return;
   popup.append(node('p','Addresses you check are saved automatically in this browser.'));
+  const clear=node('button','Clear all saved addresses','forget');
+  clear.onclick=()=>{
+    if (!confirm('Clear all saved addresses from this browser?')) return;
+    try { localStorage.removeItem(savedKey); }
+    catch { message('This browser blocked changes to saved places.'); return; }
+    saved=[];
+    clearSearch();
+    message('All saved addresses cleared.');
+    input.focus();
+  };
+  if (saved.length) popup.append(clear);
   for (const label of saved) {
     const row=node('button',label,'place');
     row.prepend(icon('pin'));
@@ -419,6 +452,7 @@ $('.saved-button').onclick=event=>{
       syncMark();
       const neighbor=entry.nextElementSibling || entry.previousElementSibling;
       entry.remove();
+      if (!saved.length) clear.remove();
       (neighbor?.querySelector('.place') || popup.querySelector('.closepop')).focus();
     };
     entry.append(row,forget);
@@ -429,10 +463,11 @@ $('.how').onclick=event=>{
   if (!flyout(event.currentTarget,'How it works')) return;
   popup.append(node('p','Check one Seattle address for all nine services. Open a result for details and the city source. Press Check again to refresh live reports.'),
     node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
-    node('p','Checked addresses are saved automatically in this browser, most recent first. Anyone using this browser profile can see them. Tap the filled bookmark to forget a place.'),
+    node('p','Anyone using this browser profile can see saved addresses. Private mode hides them and stops saving in this tab. It does not hide network requests. Clear all addresses under Saved places.'),
     node('p','Independent estimates only. City reports can lag. Public data from Seattle, Seattle City Light and King County GIS. Do not resell King County data.'),
     link('King County data terms ↗','https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights'));
 };
+showPrivacy();
 reset();
 if (saved[0]) input.value=saved[0];
 prepare();
