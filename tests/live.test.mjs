@@ -6,6 +6,12 @@ const geometry={rings:[[[-122.36,47.61],[-122.34,47.61],[-122.35,47.63]]]};
 const site={point,facts:'111A613',accuracy:0};
 const now=Date.parse('2026-12-22T21:00:00Z');
 const wp = status=>({geometry,attributes:{OUTAGE_STATUS:status,ESTIMATED_START_DATE:'12/23/2026 10:00 AM',ESTIMATED_END_DATE:'12/23/2026 02:00 PM'}});
+test('reused check times reflect Pacific daylight and standard time on each date',async()=>{
+  const {stamp}=await import('../docs/live.mjs');
+  assert.match(stamp(Date.parse('2026-07-12T19:30:00Z')),/Jul 12.*12:30 PM PDT/);
+  assert.match(stamp(Date.parse('2026-12-22T19:30:00Z')),/Dec 22.*11:30 AM PST/);
+});
+
 test('distinguishes planned, active and expired SPU work',()=>{
   assert.equal(water(site,{features:[wp('ACTIVE')]},now).tone,'alert');
   assert.match(water(site,{features:[wp('UPCOMING')]},now).value,/Planned/);
@@ -124,4 +130,11 @@ test('a large backlog and previously validated versions cause no speculative dow
     await powerFeed(async url=>{calls.push(url);return rows;},{},store);
     assert.equal(calls.length,1);
   }
+});
+
+test('a completed live power check skips the second citywide polygon scan',async()=>{
+  const {recentReports}=await import('../docs/live.mjs');
+  const data={at:now,water:{features:[]},get power(){assert.fail('read a superseded snapshot');}};
+  const result=await recentReports(site,null,data,{},now,id=>id==='water');
+  assert.deepEqual(Object.keys(result),['water']);
 });

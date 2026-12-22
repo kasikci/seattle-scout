@@ -3,9 +3,13 @@ import { localDate, zone, unknown } from './services.mjs';
 import { pathDistance, cell } from './geo.mjs';
 import { arc } from './sources.mjs';
 
-export const stamp = ms => new Date(ms).toLocaleString('en-US',{
-  timeZone:zone, month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short',
-});
+let checkTime;
+export function stamp(ms) {
+  checkTime ??= new Intl.DateTimeFormat('en-US',{
+    timeZone:zone, month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short',
+  });
+  return checkTime.format(ms);
+}
 function live(value,title,rows,note,tone) {
   return {state:'ready',value,title,rows,note,tone};
 }
@@ -158,19 +162,21 @@ export function snow(point,layers,now=Date.now()) {
 
 // A snapshot can answer immediately while the direct feeds are in flight.
 // Reject expired, future or incomplete data, even when just one shape changed.
-export async function recentReports(site,area,data,index,now=Date.now()) {
+export async function recentReports(site,area,data,index,now=Date.now(),waiting=()=>true) {
   const answers={};
   if (!Number.isSafeInteger(data?.at) || data.at>now || now-data.at>=300000) return answers;
-  if (Array.isArray(data.power)) {
+  if (waiting('power') && Array.isArray(data.power)) {
     const events=withBoundaries(data.power,index);
     if (events.every(e=>validBoundary(e?.polygons))) {
       const result=await power(site,area,events,async()=>null);
       if (result.state==='ready') answers.power=result;
     }
   }
-  const waterResult=water(site,data.water,now);
-  if (waterResult.state==='ready') answers.water=waterResult;
-  if (Array.isArray(data.snow)) {
+  if (waiting('water')) {
+    const waterResult=water(site,data.water,now);
+    if (waterResult.state==='ready') answers.water=waterResult;
+  }
+  if (waiting('snow') && Array.isArray(data.snow)) {
     const snowResult=snow(site.point,data.snow,now);
     if (snowResult.state==='ready') answers.snow=snowResult;
   }

@@ -90,13 +90,17 @@ for (const [id,[name,question]] of Object.entries(catalog)) {
   rail.append(tab);
 }
 
+const headingDate=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:zone});
 function showHeading() {
   const heading=$('.neighborhood');
   heading.textContent=site?.area || (site?'Seattle':'Local services');
   if (site) heading.append(' ',node('span','Seattle, WA '+site.zip,'zip'));
   const time=$('.meta time');
-  time.dateTime=localDate(Date.now());
-  time.textContent=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:zone}).format();
+  const today=localDate(Date.now());
+  if (time.dateTime!==today) {
+    time.dateTime=today;
+    time.textContent=headingDate.format();
+  }
 }
 function renderDetail() {
   const [name,,source]=catalog[chosen];
@@ -245,22 +249,23 @@ function select(item,{save=true}={}) {
       update(id,answer,'Snapshot '+stamp(file.built));
     }
   });
+  const checked='Checked '+stamp(batch.at);
+  task(['power'],match.power,answer=>update('power',answer,checked));
+  task(['water'],batch.water,data=>update('water',water(item,data),checked));
+  task(['snow'],snowLayers(point,batch.snow,request),data=>update('snow',snow(point,data),checked));
   if (save) {
+    const waiting=id=>answers.get(id).state==='loading';
     Promise.all([batch.area,batch.snapshot,batch.index]).then(async ([area,data,index])=>{
       if (!current()) return;
-      const initial=await recentReports(item,area,data,index);
+      const initial=await recentReports(item,area,data,index,Date.now(),waiting);
       if (!current()) return;
       for (const [id,answer] of Object.entries(initial)) {
-        if (answers.get(id).state==='loading') {
+        if (waiting(id)) {
           update(id,answer,'Snapshot '+stamp(data.at)+' · Checking live reports…',data.at);
         }
       }
     }).catch(()=>{}); // The direct checks below always finish independently.
   }
-  const checked='Checked '+stamp(batch.at);
-  task(['power'],match.power,answer=>update('power',answer,checked));
-  task(['water'],batch.water,data=>update('water',water(item,data),checked));
-  task(['snow'],snowLayers(point,batch.snow,request),data=>update('snow',snow(point,data),checked));
 }
 
 function closeList() {
