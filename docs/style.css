@@ -98,6 +98,8 @@ h1 { font-size:4.7cqw;font-weight:740;letter-spacing:-.056em;line-height:1.1;mar
 .footer { margin-top:25px;padding-top:16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px }
 .footer span { display:flex;align-items:center;gap:6px }
 .footer .line { width:15px;height:15px }
+.symbols { position:absolute;overflow:hidden }
+.back .line { transform:rotate(180deg) }
 .back { font-size:15px;font-weight:600;min-height:42px }
 .detail-layout { display:grid;grid-template-columns:minmax(193px,27%) 1fr;gap:24px;align-items:start }
 .rail { display:grid;gap:2px }

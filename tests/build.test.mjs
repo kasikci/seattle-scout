@@ -136,3 +136,20 @@ test('the Ballard Branch library benchmark matches built service flags and neigh
     assert.equal(readFileSync('dist/'+name,'utf8'),read(name));
   }
 });
+
+test('release policy covers the exact scripts and stylesheet and restricts data requests',async()=>{
+  const {createHash}=await import('node:crypto');
+  const html=readFileSync('dist/index.html','utf8');
+  const policy=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(policy && policy.index<html.indexOf('<link'));
+  const rules=policy[1].split('; ').map(s=>s.split(' '));
+  const sources=name=>rules.find(r=>r[0]===name)?.slice(1);
+  for(const name of ['default-src','form-action','base-uri']) assert.deepEqual(sources(name),["'none'"]);
+  assert.deepEqual(sources('connect-src'),["'self'",'https://utilisocial.io','https://utility.arcgis.com','https://services.arcgis.com']);
+  for(const tag of ['script','style']) {
+    const matches=[...html.matchAll(new RegExp('<'+tag+'[^>]*>([\\s\\S]*?)</'+tag+'>','g'))];
+    assert.equal(matches.length,tag==='script'?2:1);
+    assert.deepEqual(sources(tag+'-src'),matches.map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'"));
+  }
+  assert.doesNotMatch(html,/\sstyle="|unsafe-inline|unsafe-eval/);
+});

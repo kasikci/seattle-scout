@@ -1,6 +1,7 @@
 // Emit one self-contained UI request. The source modules use only named
 // imports, share no bindings and are ordered below with dependencies first.
 import { readFileSync, writeFileSync, cpSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { feed } from '../docs/outages.mjs';
 import { snowFeed } from '../docs/live.mjs';
@@ -18,16 +19,25 @@ execFileSync(process.execPath,['--check','--input-type=module'],{input:js});
 // ArcGIS permits 30s of caching. Fetch once per navigation, bypassing
 // the browser cache even when a user reloads within that window.
 const feeds=JSON.stringify([waterFeed,...snowFeed(url=>url)]);
-const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpriority="high">
-  <script>globalThis.scoutReports=new Map(${feeds}.map(url=>[
-    url,fetch(url,{cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)}).catch(()=>null)
+const early=`globalThis.scoutReports=new Map(${feeds}.map(url=>[
+    url,fetch(url,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000)}).catch(()=>null)
   ]))
   for (const url of ['./outage-index.json?v='+Math.floor(Date.now()/60000),'./boundaries.json','./data/city.json']) {
-    globalThis.scoutReports.set(url,fetch(url,{signal:AbortSignal.timeout(15000)}).catch(()=>null))
-  }</script>`;
+    globalThis.scoutReports.set(url,fetch(url,{credentials:"omit",signal:AbortSignal.timeout(15000)}).catch(()=>null))
+  }`;
+const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpriority="high">
+  <script>${early}</script>`;
+const hash=body=>"'sha256-"+createHash('sha256').update(body).digest('base64')+"'";
+const css='\n'+read('style.css');
+const policy=[
+  "default-src 'none'", "base-uri 'none'", "form-action 'none'", "img-src 'self' data:",
+  "connect-src 'self' https://utilisocial.io https://utility.arcgis.com https://services.arcgis.com",
+  "script-src "+hash(early)+' '+hash('\n'+js), "style-src "+hash(css),
+].join('; ');
 const html=read('index.html')
+  .replace('<meta charset="utf-8">',m=>m+'\n  <meta http-equiv="Content-Security-Policy" content="'+policy+'">')
   .replace(/^  <link rel="(?:modulepreload|preconnect)".*\n/gm,'')
-  .replace(/<link rel="stylesheet".*?>/,()=>preload+'\n  <style>\n'+read('style.css')+'</style>')
+  .replace(/<link rel="stylesheet".*?>/,()=>preload+'\n  <style>'+css+'</style>')
   .replace(/<script type="module" src=".*?"><\/script>/,()=>'<script type="module">\n'+js+'</script>');
 if (!html.includes(js) || !html.includes('<style>')) throw Error('Missing styles or script');
 mkdirSync('dist',{recursive:true});

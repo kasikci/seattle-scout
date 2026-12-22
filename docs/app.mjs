@@ -163,7 +163,9 @@ async function request(url,plain=false,priority='auto') {
   try {
     const early=globalThis.scoutReports?.get(url);
     if (early) globalThis.scoutReports.delete(url);
-    const response=await (early || fetch(url,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',priority,
+    // Match the anonymous preload for cross-origin City Light requests.
+    const credentials=url.startsWith('https:')?'same-origin':'omit';
+    const response=await (early || fetch(url,{credentials,signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',priority,
       cache:url.startsWith('https:')?'no-store':'default'}));
     if (response?.ok) return await (plain?response.text():response.json());
   } catch { /* Each service handles its own unavailable state. */ }
