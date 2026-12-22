@@ -6,7 +6,7 @@
 
 Use Node.js 22+ and Rust 1.70+. Run `node scripts/build.mjs`, then `node --test` and `node scripts/serve.mjs 18744 0 dist --refresh`. Visit [the local preview](http://127.0.0.1:18744/).
 
-GitHub Actions publishes only the compiled dist directory. A full rebuild is scheduled daily. A separate five-minute schedule checks for changed outage shapes. Schedules can be delayed. Location checks always use live report membership.
+GitHub Actions publishes only the compiled dist directory. A full rebuild is scheduled daily. A five-minute schedule and manual refreshes reuse data from the same revision and publish a new snapshot of power, water and snow. GitHub may delay scheduled jobs. On first lookup, a complete report less than five minutes old can appear with an “As of” time while the browser checks each feed directly. Expired snapshots are skipped. A failed check replaces the provisional answer with an unverified state. Check again goes straight to the live feeds.
 
 ## Scope of the nine answers
 

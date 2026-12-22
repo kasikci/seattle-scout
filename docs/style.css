@@ -90,6 +90,7 @@ h1 { font-size:4.7cqw;font-weight:740;letter-spacing:-.056em;line-height:1.1;mar
 .spot { width:clamp(39px,5.15cqw,56px);height:auto;aspect-ratio:1;stroke:var(--pen);stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;fill:none }
 .service .name { font-weight:680;letter-spacing:-.035em;font-size:clamp(15px,1.84cqw,19px);line-height:1.2;display:block }
 .service .value { display:block;margin-top:6px;color:var(--muted);font-weight:400;letter-spacing:-.018em;font-size:clamp(13px,1.48cqw,15px);line-height:1.28 }
+.value small { display:block;margin-top:3px;color:var(--muted);font-size:12px }
 .value.good { color:var(--green) }
 .value.alert { color:var(--warn) }
 .value.good:before,.value.alert:before { content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 6px 2px 0 }

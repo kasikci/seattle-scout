@@ -36,3 +36,26 @@ test('missing, malformed and non-geographic shapes are never published as verifi
     assert.deepEqual(await makeIndex([pin], {}, async () => data), {});
   }
 });
+
+test('the published snapshot preserves version fields and omits unrelated data',async()=>{
+  const {snapshot}=await import('../scripts/outage-index.mjs');
+  const row={...pin,longitude:-122.3,latitude:47.6,numPeople:3,polygons,title:'unused',cause:'Tree'};
+  const water={features:[{attributes:{OUTAGE_STATUS:'ACTIVE',REASON:'Repair',extra:'unused'},geometry:polygons}]};
+  const empty={features:[]};
+  const result=snapshot(10,[row],water,[empty,empty,empty]);
+  assert.equal(boundaryKey(result.power[0]),boundaryKey(row));
+  assert.equal(result.power[0].cause,'Tree');
+  assert.equal(result.power[0].polygons,undefined);
+  assert.equal(result.water.features[0].attributes.REASON,'Repair');
+  assert.doesNotMatch(JSON.stringify(result),/unused/);
+  assert.equal(result.at,10);
+});
+
+test('missing or truncated live layers cannot become empty city snapshots',async()=>{
+  const {snapshot}=await import('../scripts/outage-index.mjs');
+  const partial={features:[],exceededTransferLimit:true};
+  const result=snapshot(10,[{id:12}],partial,[null,partial,null]);
+  assert.equal(result.power,null);
+  assert.equal(result.water,null);
+  assert.equal(result.snow,null);
+});

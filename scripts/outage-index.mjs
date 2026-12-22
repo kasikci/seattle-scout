@@ -1,4 +1,7 @@
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { waterFeed } from '../docs/sources.mjs';
+import { snowFeed } from '../docs/live.mjs';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { boundaryKey, feed, validBoundary } from '../docs/outages.mjs';
@@ -36,18 +39,43 @@ async function get(url) {
   return response.json();
 }
 
+// Public, citywide data only. Geometry stays in the versioned index.
+export function snapshot(at,events,water,layers) {
+  const complete = data => Array.isArray(data?.features) && !data.error && !data.exceededTransferLimit;
+  const power = events.every(boundaryKey) ? events.map(event=>{
+    const {id,startTime,lastUpdatedTime,longitude,latitude,numPeople,cause,etrTime}=event;
+    return {id,startTime,lastUpdatedTime,longitude,latitude,numPeople,cause,etrTime};
+  }) : null;
+  const outages = complete(water) ? {features:water.features.map(({attributes,geometry})=>{
+    const {OUTAGE_STATUS,REASON,ESTIMATED_END_DATE,ESTIMATED_START_DATE}=attributes||{};
+    return {geometry,attributes:{OUTAGE_STATUS,REASON,ESTIMATED_END_DATE,ESTIMATED_START_DATE}};
+  })} : null;
+  const snow = layers.length===3 && layers.every(complete) ? layers.map(({features})=>({features})) : null;
+  return {at,power,water:outages,snow};
+}
+
+async function writeAtomic(file,value) {
+  await writeFile(file+'.tmp',JSON.stringify(value));
+  await rename(file+'.tmp',file);
+}
+
 export async function refresh(file = 'docs/outage-index.json') {
-  const events = await get(feed);
+  const at=Date.now();
+  const optional=url=>get(url).catch(()=>null);
+  const [events,water,tracks]=await Promise.all([
+    get(feed),optional(waterFeed),Promise.all(snowFeed(optional)),
+  ]);
   if (!Array.isArray(events)) throw Error('Invalid outage feed');
   const previous = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({}));
   const index = await makeIndex(events, previous, async id => {
     await wait(150);
     return get(feed + '/' + id + '/polygons').catch(() => null);
   });
-  const json = JSON.stringify(index);
   console.log('Indexed', Object.keys(index).length, 'of', events.length, 'reports');
-  await writeFile(file+'.tmp', json);
-  await rename(file+'.tmp',file);
+  const dir=join(dirname(file),'data');
+  await mkdir(dir,{recursive:true});
+  await writeAtomic(file,index);
+  await writeAtomic(join(dir,'reports.json'),snapshot(at,events,water,tracks));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await refresh();

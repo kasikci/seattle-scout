@@ -50,10 +50,12 @@ export async function power(site,area,events,get,cancelled,storage) {
   return live('No outage reported','No reported power outage',[['Active areas checked',String(total)]],note,'good');
 }
 
-export async function powerFeed(get) {
-  const events=await get(feed);
+export async function powerFeed(get,boundaries) {
+  const reports=get(feed);
+  const index=boundaries||get('./outage-index.json');
+  const events=await reports;
   if (!Array.isArray(events) || events.every(e=>e?.polygons)) return events;
-  return withBoundaries(events,await get('./outage-index.json'));
+  return withBoundaries(events,await index);
 }
 
 const wallTime = new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'});
@@ -135,4 +137,25 @@ export function snow(point,layers,now=Date.now()) {
   const minutes=Math.max(0,Math.floor((now-latest.ms)/60000));
   return live('Nearby · '+minutes+' min ago','Winter response nearby',
     [['Most recent track',stamp(latest.ms)],['Distance',Math.round(latest.meters)+' m']],note);
+}
+
+// A snapshot can answer immediately while the direct feeds are in flight.
+// Reject expired, future or incomplete data, even when just one shape changed.
+export async function recentReports(site,area,data,index,now=Date.now()) {
+  const answers={};
+  if (!Number.isSafeInteger(data?.at) || data.at>now || now-data.at>=300000) return answers;
+  if (Array.isArray(data.power)) {
+    const events=withBoundaries(data.power,index);
+    if (events.every(e=>validBoundary(e?.polygons))) {
+      const result=await power(site,area,events,async()=>null);
+      if (result.state==='ready') answers.power=result;
+    }
+  }
+  const waterResult=water(site,data.water,now);
+  if (waterResult.state==='ready') answers.water=waterResult;
+  if (Array.isArray(data.snow)) {
+    const snowResult=snow(site.point,data.snow,now);
+    if (snowResult.state==='ready') answers.snow=snowResult;
+  }
+  return answers;
 }

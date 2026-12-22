@@ -107,7 +107,7 @@ test('the built service flags and neighboring records match one release', async 
   const area = JSON.parse(read('data/'+tile(site.point)+'.json'));
   assert.equal(area.built,city.times.built);
   assert.ok(area.parking.length && city.restrooms.length);
-  for (const name of ['addresses/'+addressShard(5614)+'.txt', 'data/city.json', 'data/'+tile(site.point)+'.json', 'boundaries.json', 'outage-index.json']) {
+  for (const name of ['addresses/'+addressShard(5614)+'.txt', 'data/city.json', 'data/'+tile(site.point)+'.json', 'boundaries.json', 'outage-index.json', 'data/reports.json']) {
     assert.equal(readFileSync('dist/'+name,'utf8'),read(name));
   }
 });

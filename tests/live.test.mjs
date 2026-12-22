@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { water, snow, power } from '../docs/live.mjs';
+import { water, snow, power, powerFeed } from '../docs/live.mjs';
 const point=[-122.35,47.62];
 const geometry={rings:[[[-122.36,47.61],[-122.34,47.61],[-122.35,47.63]]]};
 const site={point,facts:'111A613',accuracy:0};
@@ -60,4 +60,42 @@ test('supplemental outage shapes survive same-tab reloads only at the same live 
     assert.equal((await power(site,area,events,get,()=>false,store)).tone,'alert');
   }
   assert.equal(calls,2);
+});
+
+test('the power feed and versioned boundary file start in the same round trip', async()=>{
+  const requests=[];
+  const result=powerFeed(async url=>{
+    requests.push(url);
+    return url.includes('outage-index') ? {'12:9::::':geometry.rings} : [{id:12,lastUpdatedTime:9}];
+  });
+  assert.equal(requests.length,2);
+  assert.deepEqual((await result)[0].polygons.rings,geometry.rings);
+});
+
+test('a complete feed need not wait for an unavailable index',async()=>{
+  const supplied=[{id:7,polygons:geometry}];
+  const result=await powerFeed(url=>url.includes('outage-index')?new Promise(()=>{}):Promise.resolve(supplied));
+  assert.deepEqual(result,supplied);
+});
+
+test('citywide answers require a recent snapshot and every corresponding active boundary',async()=>{
+  const {recentReports}=await import('../docs/live.mjs');
+  const area={service:geometry.rings,networks:[[[[0,0],[1,1],[1,0]]]]};
+  const data={at:now-60000,power:[{id:12,lastUpdatedTime:9}],water:{features:[]},snow:Array(3).fill({features:[]})};
+  const index={'12:9::::':geometry.rings};
+  const hits=await recentReports(site,area,data,index,now);
+  assert.equal(hits.power.tone,'alert');
+  assert.equal(hits.water.tone,'good');
+  assert.equal(hits.snow.state,'ready');
+  assert.equal((await recentReports(site,area,data,{},now)).power,undefined);
+  assert.equal((await recentReports(site,area,data,{'12:8::::':geometry.rings},now)).power,undefined);
+  for(const at of [0,null,now+1,now-300000]) {
+    assert.deepEqual(await recentReports(site,area,{...data,at},index,now),{});
+  }
+});
+
+test('a failed snapshot layer does not delay a complete independent answer',async()=>{
+  const {recentReports}=await import('../docs/live.mjs');
+  const data={at:now,water:{features:[]},power:null,snow:null};
+  assert.deepEqual(Object.keys(await recentReports(site,null,data,null,now)),['water']);
 });

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '21 11 * * *'  # Rebuild all street and service data daily.
-    - cron: '3-58/5 * * * *'  # Refresh changed outage shapes.
+    - cron: '3-58/5 * * * *'  # Update power, water and snow reports.
 
 permissions:
   contents: read
@@ -21,14 +21,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    outputs:
-      publish: ${{ steps.build.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Restore data built on this revision
-        if: github.event.schedule == '3-58/5 * * * *'
+        if: github.event.schedule == '3-58/5 * * * *' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,29 +36,25 @@ jobs:
             tar -xf /tmp/previous/artifact.tar -C docs ./addresses ./boundaries.json ./data ./outage-index.json
           fi
       - name: Build and verify the release
-        id: build
         run: |
           if [[ -f docs/data/city.json ]] && node -e "process.exit(Date.now()-require('./docs/data/city.json').times.built < 30*3600000 ? 0 : 1)"; then
-            cp docs/outage-index.json /tmp/previous-index.json
             node scripts/outage-index.mjs
-            if cmp -s /tmp/previous-index.json docs/outage-index.json; then exit 0; fi
             node scripts/pack.mjs
           else
+            # Reuse only matching event versions, even on a full rebuild.
+            curl -fsS --max-time 10 https://seattle.bariskasikci.org/outage-index.json -o /tmp/prior.json && cp /tmp/prior.json docs/outage-index.json || true
             node scripts/build.mjs
           fi
           rustc --test scripts/index.rs -o /tmp/index-test
           /tmp/index-test
           node --check docs/app.mjs
           node --test
-          echo 'publish=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
-        if: steps.build.outputs.publish == 'true'
         with:
           path: dist
 
   deploy:
     needs: build
-    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

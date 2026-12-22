@@ -1,6 +1,6 @@
 import { addressShard, candidates, houseNumber, matches } from './lookup.mjs?v=1';
 import { bathrooms, bins, council, day, localDate, nearby, unknown, zone } from './services.mjs';
-import { power, powerFeed, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
+import { power, powerFeed, recentReports, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
 import { tile } from './geo.mjs';
 import { sources, waterFeed } from './sources.mjs';
 
@@ -132,11 +132,16 @@ function openService(id,focus=true) {
   if (focus && id) $('.back').focus();
   if (focus && !id && last) values.get(last).closest('button').focus();
 }
-function update(id,answer,time) {
+function update(id,answer,time,asOf) {
   const value=values.get(id);
   value.className='value '+(answer.tone || '');
   value.textContent=answer.value;
   value.dataset.state=answer.state;
+  if (asOf) {
+    value.dataset.snapshot=String(asOf);
+    const clock=new Date(asOf).toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
+    value.append(node('small','As of '+clock+' · Updating…'));
+  } else delete value.dataset.snapshot;
   answers.set(id,{...answer,time});
   if (chosen===id) renderDetail();
 }
@@ -171,8 +176,15 @@ async function addresses(number) {
 let pending;
 function prepare() {
   if (!pending || Date.now()-pending.at>30000) {
-    pending={at:Date.now(),meta:request('./data/city.json'),area:request('./boundaries.json'),
-      power:powerFeed(request).catch(()=>null),water:request(waterFeed),snow:snowFeed(request)};
+    // Pages can cache a file for ten minutes. Read both parts from the same
+    // minute, then validate timestamp and event versions before using them.
+    const at=Date.now();
+    const version='?v='+Math.floor(at/60000);
+    const index=request('./outage-index.json'+version);
+    pending={at,index,snapshot:request('./data/reports.json'+version),
+      power:powerFeed(request,index).catch(()=>null),
+      water:request(waterFeed),snow:snowFeed(request),
+      meta:request('./data/city.json'),area:request('./boundaries.json')};
   }
   return pending;
 }
@@ -216,6 +228,18 @@ function select(item,{save=true}={}) {
       update(id,answer,'Snapshot '+stamp(file.built));
     }
   });
+  if (save) {
+    Promise.all([batch.area,batch.snapshot,batch.index]).then(async ([area,data,index])=>{
+      if (!current()) return;
+      const initial=await recentReports(item,area,data,index);
+      if (!current()) return;
+      for (const [id,answer] of Object.entries(initial)) {
+        if (answers.get(id).state==='loading') {
+          update(id,answer,'Snapshot '+stamp(data.at)+' · Checking live reports…',data.at);
+        }
+      }
+    }).catch(()=>{}); // The direct checks below always finish independently.
+  }
   const checked='Checked '+stamp(batch.at);
   task(['power'],Promise.all([batch.area,batch.power])
     .then(([area,events])=>power(item,area,events,request,()=>!current())),answer=>update('power',answer,checked));
@@ -384,3 +408,4 @@ $('.how').onclick=event=>{
 };
 reset();
 if (saved[0]) input.value=saved[0];
+prepare();
