@@ -1,0 +1,51 @@
+name: Schedule next Seattle refresh
+on:
+  workflow_run:
+    workflows: [Publish Seattle Scout]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: seattle-refresh-timer
+  cancel-in-progress: true
+
+jobs:
+  timer:
+    if: >-
+      github.repository == 'kasikci/seattle-scout' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/pages.yml' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    environment:
+      name: refresh-delay
+      deployment: false
+    steps:
+      - name: Refresh only if this is still the latest release attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+          STARTED: ${{ github.event.workflow_run.created_at }}
+          FINISHED: ${{ github.event.workflow_run.updated_at }}
+        shell: bash
+        run: |
+          # GitHub holds this job for four minutes without allocating a runner.
+          now=$(date +%s)
+          if (( now - $(date -d "$FINISHED" +%s) < 240 )); then
+            echo "::error::Set the refresh-delay environment wait timer to four minutes."
+            exit 1
+          fi
+          remaining=$(( $(date -d "$STARTED" +%s) + 300 - now ))
+          if (( remaining > 0 )); then sleep "$remaining"; fi
+
+          # A new push, a native schedule or three consecutive failures stop this timer.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&per_page=3" \
+            --jq '.workflow_runs | if any(.[]; .conclusion == "success") then .[0].id else 0 end')
+          if [[ "$latest" == "$SOURCE_RUN" ]]; then
+            gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi

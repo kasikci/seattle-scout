@@ -8,7 +8,15 @@ Use Node.js 22+ and Rust 1.70+. Run `node scripts/build.mjs`, then `node --test`
 
 GitHub Actions publishes only the compiled dist directory. A full rebuild is scheduled daily. A five-minute schedule and manual refreshes reuse data from the same revision and publish a new snapshot of power, water and snow. GitHub may delay or drop scheduled jobs. The build retries missing boundaries and refuses to publish a backlog above eight missing active versions. If the timestamp in `data/reports.json` stops advancing, run **Publish Seattle Scout** manually on main and check its log. On first lookup, a complete report less than five minutes old can appear with an “As of” time while the browser checks each feed directly. Expired snapshots are skipped. A failed check replaces the provisional answer with an unverified state. Check again goes straight to the live feeds.
 
-Only the deploy job receives Pages write access. It runs on `main` after the build and tests pass. Both workflows pin actions to full commit IDs. Check upstream releases before updating those pins. Keep the Pages domain verification TXT record in DNS and remove any Pages CNAME before retiring the site.
+Only the deploy job receives Pages write access. It runs on `main` after the build and tests pass. All action references are pinned to full commit IDs. Check upstream releases before updating those pins. Keep the Pages domain verification TXT record in DNS and remove any Pages CNAME before retiring the site.
+
+### Automatic refresh
+
+[Schedule next Seattle refresh](.github/workflows/refresh.yml) runs after **Publish Seattle Scout** finishes on `main`. GitHub holds the timer job in a separate `refresh-delay` environment for four minutes. The job waits out any remainder of five minutes from the previous run's creation, then requests one refresh of `pages.yml` at `main`. Runner queues and slow builds can extend the interval. The native cron remains enabled as a backup. The timer never checks out code. Its temporary token has Actions write permission for dispatch, with no Pages or contents write access.
+
+Keep the `refresh-delay` environment restricted to protected branches with a four-minute wait timer. The job fails closed if it starts early. A newer release supersedes an old timer. Three consecutive unsuccessful releases stop retries until a successful push, schedule or manual run restarts them. Disable **Schedule next Seattle refresh** to stop the timer and cancel any waiting run. The separate native schedules remain active.
+
+Verify automation in Actions by following a successful timer's log to the next **Publish Seattle Scout** run. Expect `workflow_dispatch` by `github-actions[bot]` for the timer and `schedule` for GitHub cron. Check that the timestamp in [the public reports](https://seattle.bariskasikci.org/data/reports.json) advances after deployment.
 
 The production benchmark records `siteBytes` from the site origin and `bytes` from all origins, including the direct live feeds. Cold traffic varies by area, input speed and current reports. Typing a street number waits 200 ms before loading an intermediate group. Adding a street name starts the request immediately.
 
