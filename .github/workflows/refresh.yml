@@ -1,9 +1,11 @@
 name: Schedule next Seattle refresh
 on:
-  workflow_run:
-    workflows: [Publish Seattle Scout]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Pages run ID
+        type: string
+        required: true
 
 permissions: {}
 
@@ -13,11 +15,7 @@ concurrency:
 
 jobs:
   timer:
-    if: >-
-      github.repository == 'kasikci/seattle-scout' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.path == '.github/workflows/pages.yml' &&
-      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+    if: github.repository == 'kasikci/seattle-scout' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -29,18 +27,20 @@ jobs:
       - name: Refresh only if this is still the latest release attempt
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN: ${{ github.event.workflow_run.id }}
-          STARTED: ${{ github.event.workflow_run.created_at }}
-          FINISHED: ${{ github.event.workflow_run.updated_at }}
+          SOURCE_RUN: ${{ inputs.source_run }}
         shell: bash
         run: |
           # GitHub holds this job for four minutes without allocating a runner.
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]] || exit 1
+          runs="repos/$GITHUB_REPOSITORY/actions/runs"
+          armed=$(gh api "$runs/$GITHUB_RUN_ID" --jq .created_at)
+          started=$(gh api "$runs/$SOURCE_RUN" --jq .created_at)
           now=$(date +%s)
-          if (( now - $(date -d "$FINISHED" +%s) < 240 )); then
+          if (( now - $(date -d "$armed" +%s) < 240 )); then
             echo "::error::Set the refresh-delay environment wait timer to four minutes."
             exit 1
           fi
-          remaining=$(( $(date -d "$STARTED" +%s) + 300 - now ))
+          remaining=$(( $(date -d "$started" +%s) + 300 - now ))
           if (( remaining > 0 )); then sleep "$remaining"; fi
 
           # A new push, a native schedule or three consecutive failures stop this timer.

@@ -69,3 +69,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+  # Bot-dispatched releases do not reliably emit another workflow_run event.
+  # Arm the timer explicitly, in parallel with deployment and without checkout.
+  arm-refresh:
+    needs: build
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      github.repository == 'kasikci/seattle-scout'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next refresh timer if enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml" --jq .state)
+          if [[ "$state" == active ]]; then
+            gh workflow run refresh.yml --repo "$GITHUB_REPOSITORY" --ref main -f source_run="$GITHUB_RUN_ID"
+          fi
