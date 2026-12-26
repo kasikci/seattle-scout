@@ -42,7 +42,7 @@
       <div class="lookup" role="search">
         <div class="bar">
           <svg class="line" aria-hidden="true"><use href="#sl-pin"/></svg>
-          <input id="address" maxlength="160" type="text" role="combobox" aria-controls="sl-choices" aria-expanded="false" aria-autocomplete="list" aria-label="Seattle street address" placeholder="Enter a street address" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          <input id="address" maxlength="160" type="text" role="combobox" aria-controls="sl-choices" aria-expanded="false" aria-autocomplete="list" aria-label="Seattle street address" aria-describedby="save-note" placeholder="Enter a street address" autocomplete="off" spellcheck="false" enterkeyhint="search">
           <button type="button" class="mark" hidden aria-label="Save address" aria-pressed="false"><svg class="line" aria-hidden="true"><use href="#sl-book"/></svg></button>
           <button type="button" class="check" disabled>Check<svg class="line" aria-hidden="true"><use href="#sl-arrow"/></svg></button>
         </div>
@@ -52,7 +52,7 @@
         </div>
       </div>
       <div class="privacy">
-        <span id="save-note" aria-live="polite">This browser saves addresses</span>
+        <span id="save-note" aria-live="polite">Saved only in this browser</span>
         <label><input id="private" type="checkbox" autocomplete="off"> Private mode</label>
       </div>
     </div>

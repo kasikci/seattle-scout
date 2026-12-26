@@ -40,6 +40,11 @@ async function verify(browser,width) {
   const preload=page.waitForRequest(req=>req.url().includes('utilisocial.io/'),{timeout:2500});
   await page.goto(url);
   await preload;
+  const saveNote=page.locator('#save-note');
+  assert.equal(await saveNote.innerText(),'Saved only in this browser');
+  await page.locator('.how').click();
+  assert.match(await page.locator('#sl-fly').innerText(),/Anyone using this browser profile can see them/);
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator('.value[data-state="idle"]').count(),9);
   await page.locator('.check').click();
   assert.match(await message.innerText(),/house number/);
@@ -102,9 +107,11 @@ async function verify(browser,width) {
   assert.deepEqual(await places(),[firstPlace],'reopening a place does not duplicate it');
   assert.equal(await page.locator('.mark').getAttribute('aria-pressed'),'true');
   await page.locator('.mark').click();
+  assert.equal(await message.innerText(),'Removed from this browser profile.');
   await page.locator('.saved-button').click();
   assert.deepEqual(await places(),[]);
   assert.match(await page.locator('#sl-fly').innerText(),/automatically/);
+  assert.match(await page.locator('#sl-fly').innerText(),/only in this browser profile/);
   await page.keyboard.press('Escape');
   const powerRequests=()=>requests.filter(u=>u.endsWith('/scl/map/events')).length;
   const before=powerRequests();
@@ -159,6 +166,7 @@ async function verify(browser,width) {
     assert.deepEqual(await places(),[secondPlace,firstPlace],'keep places from other tabs');
     const privacy=page.getByRole('checkbox',{name:'Private mode'});
     await privacy.check();
+    assert.equal(await saveNote.innerText(),'Saving paused in this tab');
     assert.equal(await input.inputValue(),'');
     assert.ok(await page.locator('.saved-button').isHidden());
     await input.fill('5614 22nd Ave NW');
@@ -168,8 +176,10 @@ async function verify(browser,width) {
     assert.deepEqual(await places(),[secondPlace,firstPlace]);
     await page.reload();
     assert.ok(await privacy.isChecked());
+    assert.equal(await saveNote.innerText(),'Saving paused in this tab');
     assert.equal(await input.inputValue(),'');
     await privacy.uncheck();
+    assert.equal(await saveNote.innerText(),'Saved only in this browser');
     await page.locator('.saved-button').click();
     const clear=page.getByRole('button',{name:'Clear all saved addresses'});
     page.once('dialog',d=>d.dismiss());

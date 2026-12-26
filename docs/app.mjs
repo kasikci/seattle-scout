@@ -25,10 +25,12 @@ const rail = $('.rail');
 const savedKey = 'seattle-lookup:places';
 const privateKey = 'seattle-lookup:private';
 const privacy = $('#private');
+const saveNote = $('#save-note');
+const normalNotice = saveNote.textContent;
 try { privacy.checked=sessionStorage.getItem(privateKey)==='1'; } catch { /* Tab storage is optional. */ }
 function showPrivacy() {
   $('.saved-button').hidden=privacy.checked;
-  $('#save-note').textContent=privacy.checked?'No addresses saved in this tab':'This browser saves addresses';
+  saveNote.textContent=privacy.checked?'Saving paused in this tab':normalNotice;
 }
 function readSaved() {
   if (privacy.checked) return [];
@@ -70,7 +72,7 @@ function syncMark() {
   mark.hidden=!site || privacy.checked;
   const on=saved.includes(site?.label);
   mark.setAttribute('aria-pressed',String(on));
-  mark.setAttribute('aria-label',on?'Remove from saved places':'Save this address on this device');
+  mark.setAttribute('aria-label',on?'Remove from saved places':'Save this address in this browser profile');
 }
 
 let site, chosen, revision=0, options=[], active=-1;
@@ -416,7 +418,7 @@ mark.onclick=()=>{
   const keep=!saved.includes(site.label);
   if (!setSaved(site.label,keep)) return;
   syncMark();
-  message(keep?'Saved on this device.':'Removed from this device.');
+  message(keep?'Saved only in this browser profile.':'Removed from this browser profile.');
 };
 function flyout(button,title) {
   const hide=button.getAttribute('aria-expanded')==='true';
@@ -435,10 +437,10 @@ function flyout(button,title) {
 }
 $('.saved-button').onclick=event=>{
   if (!flyout(event.currentTarget,'Saved places')) return;
-  popup.append(node('p','Addresses you check are saved automatically in this browser.'));
+  popup.append(node('p','Addresses you check appear here automatically. They’re saved only in this browser profile. Anyone using it can see them.'));
   const clear=node('button','Clear all saved addresses','forget');
   clear.onclick=()=>{
-    if (!confirm('Clear all saved addresses from this browser?')) return;
+    if (!confirm('Clear all saved addresses from this browser profile?')) return;
     try { localStorage.removeItem(savedKey); }
     catch { message('This browser blocked changes to saved places.'); return; }
     saved=[];
@@ -471,7 +473,7 @@ $('.how').onclick=event=>{
   if (!flyout(event.currentTarget,'How it works')) return;
   popup.append(node('p','Check one Seattle address for all nine services. Open a result for details and the city source. Press Check again to refresh live reports.'),
     node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
-    node('p','Anyone using this browser profile can see saved addresses. Private mode hides them and stops saving in this tab. It does not hide network requests. Clear all addresses under Saved places.'),
+    node('p','Seattle Scout doesn’t share your saved places with other visitors. Anyone using this browser profile can see them. Private mode hides them and pauses saving in this tab. Network requests still go through. You can clear the list under Saved places.'),
     node('p','Independent estimates only. City reports can lag. Public data from Seattle, Seattle City Light and King County GIS. Do not resell King County data.'),
     link('King County data terms ↗','https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights'));
 };
