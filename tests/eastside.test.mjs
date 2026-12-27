@@ -125,3 +125,17 @@ test('all covered cities have records in the right small release files',()=>{
   }
   assert.deepEqual(cities,new Set(eastCities));
 });
+
+test('both searches list the indexed communities, explain partial coverage and link across regions',()=>{
+  for (const [file,other] of [['index.html','/eastside/'],['eastside/index.html','/']]) {
+    const html=readFileSync('dist/'+file,'utf8');
+    const note=html.match(/<details class="coverage">([\s\S]*?)<\/details>/)?.[1];
+    assert.ok(note,file);
+    assert.ok(note.includes(eastCities.length+' Eastside communities'));
+    assert.ok(note.includes('href="'+other+'"'));
+    assert.match(note,/Seattle/);
+    assert.match(note,/Bothell \(King County only\)/);
+    assert.match(note,/Beaux Arts Village/);
+    for(const city of eastCities) assert.ok(note.includes(city),city);
+  }
+});

@@ -58,6 +58,9 @@ h1 { font-size:4.7cqw;font-weight:740;letter-spacing:-.056em;line-height:1.1;mar
 .privacy { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 10px;margin-top:8px;color:var(--muted);font-size:clamp(12px,1.3cqw,14px) }
 .privacy label { display:flex;align-items:center;gap:6px;min-height:34px;color:var(--ink);font-weight:600;cursor:pointer }
 .privacy input { width:16px;height:16px;margin:0;accent-color:var(--near) }
+.coverage { color:var(--muted);font-size:13px;line-height:1.55 }
+.coverage summary { cursor:pointer;font-weight:600;padding:5px 0;color:var(--ink) }
+.coverage p { margin:5px 0 }
 .bar { width:100%;display:flex;align-items:center;gap:7px;padding:6px 6px 6px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--surface);box-shadow:0 3px 0 var(--shadow) }
 .bar:focus-within { outline:3px solid color-mix(in srgb,var(--sun) 60%,transparent);outline-offset:3px }
 .bar>.line { width:22px;height:22px }

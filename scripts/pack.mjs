@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { feed } from '../docs/outages.mjs';
 import { snowFeed } from '../docs/live.mjs';
 import { waterFeed } from '../docs/sources.mjs';
+import { eastCities } from './eastside.mjs';
 const read=name=>readFileSync('docs/'+name,'utf8');
 // ArcGIS permits 30s of caching. Fetch once per navigation, bypassing
 // the browser cache even when a user reloads within that window.
@@ -20,6 +21,16 @@ const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpr
   <script>${early}</script>`;
 const hash=body=>"'sha256-"+createHash('sha256').update(body).digest('base64')+"'";
 const css='\n'+read('style.css');
+function coverageNote(east) {
+  const names={'Beaux Arts':'Beaux Arts Village',Bothell:'Bothell (King County only)'};
+  const cities=eastCities.map(city=>names[city]||city).sort();
+  const summary=(east?'See all ':'Seattle and ')+cities.length+' Eastside communities';
+  const guide=east?'For Seattle addresses, use <a href="/">Seattle Scout</a>.':
+    'Search Seattle here. For the communities below, use <a href="/eastside/">Eastside Scout</a>.';
+  return '<details class="coverage"><summary>'+summary+'</summary><p>'+guide+'</p><p>'+
+    new Intl.ListFormat('en-US').format(cities)+'.</p></details>';
+}
+
 function page(region) {
   const east=region==='eastside';
   const modules=['lookup','geo','services',...(east?[]:['outages','sources','live']),region,'app'];
@@ -50,6 +61,7 @@ function page(region) {
     "script-src "+(east?'':hash(early)+' ')+hash('\n'+js), "style-src "+hash(css),
   ].join('; ');
   const html=template
+    .replace('<!-- coverage -->',coverageNote(east))
     .replace('<meta charset="utf-8">',m=>m+'\n  <meta http-equiv="Content-Security-Policy" content="'+policy+'">')
     .replace(/^  <link rel="(?:modulepreload|preconnect)".*\n/gm,'')
     .replace(/<link rel="stylesheet".*?>/,()=>(east?'':preload)+'\n  <style>'+css+'</style>')

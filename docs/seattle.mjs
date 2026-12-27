@@ -18,7 +18,7 @@ export const catalog = {
 
 export const savedKey='seattle-lookup:places';
 export const example='400 Broad St';
-export const noMatch='No match. Check the address and direction. Only Seattle addresses are indexed.';
+export const noMatch='No match. Check the street and direction. For nearby cities, choose Eastside above.';
 export const addressFile=number=>'./addresses/'+addressShard(number);
 export const readAddresses=(text,number)=>candidates(text,number).filter(row=>row.city==='SEATTLE');
 export const locationLabel=item=>[item.area||'Seattle','Seattle, WA '+item.zip];

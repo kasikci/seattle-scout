@@ -3,7 +3,7 @@ import { day, localDate, unknown } from './services.mjs';
 
 export const savedKey='seattle-lookup:eastside';
 export const example='450 110th Ave NE, Bellevue';
-export const noMatch='No match. Check the street and city. Some buildings share a parcel address. See How it works for coverage.';
+export const noMatch='No match. Check the street and city. Some buildings share a parcel address. See the list of communities below the search box.';
 export const locationLabel=item=>[item.area,'WA '+item.zip];
 export const addressFile=number=>'/data/eastside/'+eastShard(number);
 
@@ -30,7 +30,7 @@ export const catalog={
 export function instructions(popup,node) {
   popup.append(
     node('p','Check a street address for nine local services. Add a city or ZIP to narrow the results. Only the main address for a parcel may be listed.'),
-    node('p','Bellevue, Redmond, Kirkland, Issaquah, Sammamish, Mercer Island, Beaux Arts, Bothell (King County only), Carnation, Clyde Hill, Duvall, Hunts Point, Kenmore, Medina, Newcastle, North Bend, Snoqualmie, Woodinville and Yarrow Point.'),
+    node('p','Expand the list below the search box to see which communities are covered.'),
     node('p','These are estimates from King County GIS and Washington State electric service maps. An area does not confirm a connection. Use the utility link for live outages. Do not resell King County data.'),
     node('p','Matching runs on your device. The host sees requests for shared address files. No third-party address search or analytics.'));
 }
