@@ -19,3 +19,14 @@ test('first answers and cached feeds cannot mask a slow or incomplete live check
   assert.equal(passes({...row,firstAll:200,services:{power:200},all:200}),false);
   assert.equal(passes({...row,feedCache:['water']}),false);
 });
+
+test('Eastside timings require all nine Eastside results and keep Seattle checks separate',async()=>{
+  const {catalog}=await import('../docs/eastside.mjs');
+  const services=Object.fromEntries(Object.keys(catalog).map(id=>[id,250]));
+  const statuses=Object.fromEntries(Object.keys(catalog).map(id=>[id,'ready']));
+  const east=thirty.map(trial=>({...trial,services,statuses,all:250}));
+  assert.equal(series(east,catalog),true);
+  assert.equal(series(east),false);
+  assert.equal(series(thirty,catalog),false);
+  assert.equal(passes({...east[0],statuses:{...statuses,school:'unknown'}},catalog),false);
+});

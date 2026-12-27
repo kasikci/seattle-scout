@@ -1,5 +1,11 @@
 name: Check production lookup times
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      eastside:
+        description: Test the six Eastside cities instead of Seattle
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,6 +18,8 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      EASTSIDE: ${{ inputs.eastside }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -20,9 +28,18 @@ jobs:
         run: |
           mkdir -p .cache
           npm install --prefix .cache --no-save --no-audit --no-fund --ignore-scripts --package-lock=false playwright@1.58.2
-          NODE_PATH=./.cache/node_modules node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/
+          export NODE_PATH=./.cache/node_modules
+          if [[ "$EASTSIDE" == "true" ]]; then
+            node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/eastside/ --eastside
+          else
+            node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/
+          fi
       - name: Record measurements
         if: always()
         run: |
           if [[ -s .cache/times.jsonl ]]; then cat .cache/times.jsonl; fi
-          node benchmarks/check.mjs .cache/times.jsonl
+          if [[ "$EASTSIDE" == "true" ]]; then
+            node benchmarks/check.mjs .cache/times.jsonl --eastside
+          else
+            node benchmarks/check.mjs .cache/times.jsonl
+          fi

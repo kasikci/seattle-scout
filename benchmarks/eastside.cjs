@@ -1,8 +1,6 @@
 // Browser checks with public civic buildings. No intercepted network requests.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const site=new URL(process.argv[2]||'http://127.0.0.1:18744/');
-const url=new URL('/eastside/',site);
 const cases=[
   ['Bellevue','450 110th Ave NE','Republic Services'],
   ['Redmond','15670 NE 85th St','Recology'],
@@ -13,6 +11,8 @@ const cases=[
 ];
 
 async function verify(browser,width) {
+  const site=new URL(process.argv[2]||'http://127.0.0.1:18744/');
+  const url=new URL('/eastside/',site);
   const page=await browser.newPage({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,
     colorScheme:width===320?'dark':'light',timezoneId:'America/Los_Angeles'});
   page.setDefaultTimeout(7500);
@@ -65,7 +65,8 @@ async function verify(browser,width) {
   await page.close();
   console.log('Six Eastside lookups, detail links, private mode and regional saves passed at '+width+'px');
 }
-(async()=>{
+module.exports=cases;
+if (require.main===module) (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try { for(const width of [1366,390,320]) await verify(browser,width); }
   finally {await browser.close();}

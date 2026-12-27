@@ -4,18 +4,20 @@ const out=process.argv[2]||'.cache/lookup.jsonl';
 const runs=Number(process.argv[3]||5);
 const url=process.argv[4]||'http://127.0.0.1:18745/';
 const original=process.argv.includes('--power');
-const address=process.argv[5] && !process.argv[5].startsWith('--') ? process.argv[5] : '5614 22nd Ave NW';
+const eastside=process.argv.includes('--eastside')?require('./eastside.cjs'):null;
+const query=process.argv[5] && !process.argv[5].startsWith('--') ? process.argv[5] : '5614 22nd Ave NW';
 
 // Hold only service names and timing data, never addresses or query strings.
 function resource(url) {
   const path=new URL(url).pathname;
-  if (path.includes('/addresses/')) return 'address';
+  if (path.includes('/addresses/') || path.includes('/data/eastside/')) return 'address';
   if (/\/data\/\d+-\d+\.json$/.test(path)) return 'tile';
   if (path.endsWith('/query')) return path.includes('WinterWeather')?'snow':'water';
   return path.split('/').pop()||'html';
 }
 
 async function run(browser,trial) {
+  const [city,address]=eastside?eastside[(trial-1)%eastside.length]:[null,query];
   const page=await browser.newPage({viewport:{width:1366,height:900},timezoneId:'America/Los_Angeles'});
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
@@ -45,6 +47,7 @@ async function run(browser,trial) {
     cache={};
     feedCache=[];
     const data={trial,mode,utc:new Date().toISOString(),chrome:browser.version()};
+    if (city) data.city=city;
     const start=performance.now();
     const elapsed=()=>Math.round(performance.now()-start);
     await page.goto(url,{waitUntil:'commit'});
@@ -101,6 +104,7 @@ async function run(browser,trial) {
     await choice.waitFor({state:'visible',timeout:5000});
     data.match=elapsed();
     if(!(await choice.innerText()).toLowerCase().startsWith(address.toLowerCase()+',')) throw Error('Wrong match');
+    if(city && !(await choice.innerText()).includes(', '+city+',')) throw Error('Wrong Eastside city');
     await choice.click();
     await page.waitForFunction(n=>Object.keys(window.readTimings().finished).length===n,original?1:9,{timeout:45000});
     const {first,firstStatuses,snapshotAges,changed,finished,statuses,now}=await page.evaluate(()=>window.readTimings());
