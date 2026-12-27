@@ -34,6 +34,10 @@ export function addressShard(number) {
 // A prime bucket count spreads common round numbers across the Eastside files.
 export const eastShard = number => number % 1021;
 
+// Shared search files cover both regions. Keep similar group sizes to the
+// previous Eastside-only downloads even with twice as many address labels.
+export const placeShard = number => number % 2357;
+
 const direction = /^(N|NE|NW|S|SE|SW|E|W)$/;
 
 function titleCase(street) {

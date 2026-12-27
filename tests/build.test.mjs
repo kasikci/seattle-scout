@@ -92,12 +92,18 @@ test('the review release uses the current brand and headline', () => {
   assert.match(page, /<h1>Services near you<\/h1>/);
 });
 
-test('the release includes one UI request under 26 KiB gzipped', () => {
+// Both nine-service catalogs and icon sets now ship in this one request.
+// Bound the complete download too, below the prior Seattle median of 42 KiB.
+test('the unified UI stays under 30 KiB and UI plus lookup under 40 KiB gzipped', () => {
   const page = readFileSync('dist/index.html','utf8');
   assert.match(page, /<style>/);
   assert.match(page, /<script type="module">/);
   assert.doesNotMatch(page, /<script[^>]+src=|^import\s|rel="(?:stylesheet|modulepreload)"/m);
-  assert.ok(gzipSync(page).length < 26*1024);
+  const size=gzipSync(page).length;
+  assert.ok(size < 30*1024);
+  for(const name of readdirSync('dist/places')){
+    assert.ok(size+gzipSync(readFileSync('dist/places/'+name)).length < 40*1024,name);
+  }
 });
 
 test('the release starts the power feed before inline styles and scripts', () => {

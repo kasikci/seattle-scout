@@ -28,8 +28,8 @@ createServer(async(req,res)=>{
     const type=types[extname(path)];
     if (!type || !/^\/[a-zA-Z0-9._/-]+$/.test(path) || path.includes('..')) throw Error();
     if (path==='/index.html' && process.argv.includes('--refresh')) warmIndex();
-    // Eastside is composed from the shared template at pack time.
-    const root=directory==='docs' && path==='/eastside/index.html'?'dist':directory;
+    // Regional search files and the bookmark redirect are generated at pack time.
+    const root=directory==='docs' && (path==='/eastside/index.html'||path.startsWith('/places/'))?'dist':directory;
     const raw=await readFile(root+path);
     const gzip=/\bgzip\b/.test(req.headers['accept-encoding']);
     const body=gzip?gzipSync(raw):raw;

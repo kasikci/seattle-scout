@@ -30,7 +30,7 @@ jobs:
           npm install --prefix .cache --no-save --no-audit --no-fund --ignore-scripts --package-lock=false playwright@1.58.2
           export NODE_PATH=./.cache/node_modules
           if [[ "$EASTSIDE" == "true" ]]; then
-            node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/eastside/ --eastside
+            node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/ --eastside
           else
             node benchmarks/lookup.cjs .cache/times.jsonl 30 https://seattle.bariskasikci.org/
           fi

@@ -2,16 +2,15 @@ import { candidates, eastShard } from './lookup.mjs?v=1';
 import { day, localDate, unknown } from './services.mjs';
 
 export const savedKey='seattle-lookup:eastside';
-export const example='450 110th Ave NE, Bellevue';
-export const noMatch='No match. Check the street and city. Some buildings share a parcel address. See the list of communities below the search box.';
 export const locationLabel=item=>[item.area,'WA '+item.zip];
 export const addressFile=number=>'/data/eastside/'+eastShard(number);
 
 export function readAddresses(text,number) {
   const end=text.indexOf('\n');
   const built=Number(text.slice(0,end));
-  if (end<0 || !Number.isSafeInteger(built) || built<=0) throw Error('Invalid Eastside address file');
-  return candidates(text.slice(end+1),number).map(item=>({...item,built,area:item.label.split(', ')[1]}));
+  if (end<0 || !Number.isSafeInteger(built) || built<=0) throw Error('Invalid address file');
+  return candidates(text.slice(end+1),number).map(item=>item.city==='SEATTLE'?item:
+    {...item,built,area:item.label.split(', ')[1]});
 }
 
 const countySite='https://kingcounty.gov/en/dept/';
@@ -27,13 +26,6 @@ export const catalog={
   waste:['Transfer station','Where can I drop off waste?','Stations and hours','https://kingcounty.gov/TransferStation'],
   council:['County Council','Which district am I in?','Council members',countySite+'council/governance-leadership/county-council/councilmembers-districts'],
 };
-export function instructions(popup,node) {
-  popup.append(
-    node('p','Check a street address for nine local services. Add a city or ZIP to narrow the results. Only the main address for a parcel may be listed.'),
-    node('p','Expand the list below the search box to see which communities are covered.'),
-    node('p','These are estimates from King County GIS and Washington State electric service maps. An area does not confirm a connection. Use the utility link for live outages. Do not resell King County data.'),
-    node('p','Matching runs on your device. The host sees requests for shared address files. No third-party address search or analytics.'));
-}
 export function serviceLinks(id,answer,panel,link) {
   const [,,name,url]=catalog[id];
   panel.append(link('Open '+(answer.source||name)+' ↗',answer.url||url));

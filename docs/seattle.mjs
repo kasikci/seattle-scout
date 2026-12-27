@@ -1,4 +1,4 @@
-import { addressShard, candidates } from './lookup.mjs?v=1';
+import { placeShard } from './lookup.mjs?v=1';
 import { bathrooms, bins, council, day, localDate, nearby, unknown, zone } from './services.mjs';
 import { areaCatalog, power, powerFeed, recentReports, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
 import { tile } from './geo.mjs';
@@ -18,9 +18,8 @@ export const catalog = {
 
 export const savedKey='seattle-lookup:places';
 export const example='400 Broad St';
-export const noMatch='No match. Check the street and direction. For nearby cities, choose Eastside above.';
-export const addressFile=number=>'./addresses/'+addressShard(number);
-export const readAddresses=(text,number)=>candidates(text,number).filter(row=>row.city==='SEATTLE');
+export const noMatch='No match. Check the street and city. Some buildings share a parcel address.';
+export const addressFile=number=>'./places/'+placeShard(number);
 export const locationLabel=item=>[item.area||'Seattle','Seattle, WA '+item.zip];
 
 export function serviceLinks(chosen,answer,panel,link) {
@@ -30,9 +29,9 @@ export function serviceLinks(chosen,answer,panel,link) {
 }
 
 export function instructions(popup,node) {
-  popup.append(node('p','Check one Seattle address for all nine services. Open a result for details and the city source. Press Check again to refresh live reports.'),
+  popup.append(node('p','Enter an address in Seattle or one of the 19 Eastside communities. Seattle has nine local services, including live reports. Eastside results show mapped providers and facilities. Check the utility link for live outages.'),
     node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
-    node('p','Independent estimates only. City reports can lag. Public data from Seattle, Seattle City Light and King County GIS. Do not resell King County data.'));
+    node('p','Independent estimates only. City reports can lag. Public data from Seattle, Washington State and King County GIS. Data provided by permission of King County. Do not resell King County data.'));
 }
 
 export function createServices(request,update,showHeading,getRevision) {

@@ -1,6 +1,7 @@
+import * as east from './eastside.mjs';
 import { houseNumber, matches } from './lookup.mjs?v=1';
 import { localDate, zone } from './services.mjs';
-import { addressFile, catalog, createServices, example, instructions, locationLabel, noMatch, readAddresses, savedKey, serviceLinks } from './seattle.mjs';
+import { addressFile, catalog, createServices, example, instructions, locationLabel, noMatch, savedKey, serviceLinks } from './seattle.mjs';
 
 const $ = selector => document.querySelector(selector);
 const input = $('#address');
@@ -20,11 +21,16 @@ function showPrivacy() {
 }
 function readSaved() {
   if (privacy.checked) return [];
-  try {
-    const places=JSON.parse(localStorage.getItem(savedKey));
-    if (Array.isArray(places)) return places.filter(s=>typeof s==='string' && s.length<=160);
-  } catch { /* Storage is optional. */ }
-  return [];
+  const labels=new Set();
+  for (const key of [savedKey,east.savedKey]) {
+    try {
+      const places=JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(places)) for (const s of places) {
+        if (typeof s==='string' && s.length<=160) labels.add(s);
+      }
+    } catch { /* Storage is optional. */ }
+  }
+  return [...labels];
 }
 let saved=readSaved();
 
@@ -64,32 +70,42 @@ function syncMark() {
 let site, chosen, revision=0, options=[], active=-1;
 const answers = new Map();
 const values = new Map();
-for (const [id,[name,question]] of Object.entries(catalog)) {
-  const button=node('button',null,'service');
-  const title=node('span');
-  const value=node('span',question,'value');
-  title.append(node('span',name,'name'),value);
-  button.dataset.id=id;
-  button.append(icon(id,'spot'),title,icon('end'));
-  button.onclick=()=>{
-    if (!site) {
-      message('Enter your street address to check '+name.toLowerCase()+'.');
-      input.focus();
-    } else openService(id);
-  };
-  grid.append(button);
-  values.set(id,value);
-  const tab=node('button');
-  tab.dataset.id=id;
-  tab.append(icon(id,'spot'),name);
-  tab.onclick=()=>openService(id,false);
-  rail.append(tab);
+const isEast=item=>item.city!=='SEATTLE';
+let activeCatalog;
+function renderGrid(next) {
+  if (next===activeCatalog) return;
+  activeCatalog=next;
+  grid.replaceChildren();
+  rail.replaceChildren();
+  values.clear();
+  answers.clear();
+  for (const [id,[name,question]] of Object.entries(next)) {
+    const button=node('button',null,'service');
+    const title=node('span');
+    const value=node('span',question,'value');
+    title.append(node('span',name,'name'),value);
+    button.dataset.id=id;
+    button.append(icon(id,'spot'),title,icon('end'));
+    button.onclick=()=>{
+      if (!site) {
+        message('Enter your street address to check '+name.toLowerCase()+'.');
+        input.focus();
+      } else openService(id);
+    };
+    grid.append(button);
+    values.set(id,value);
+    const tab=node('button');
+    tab.dataset.id=id;
+    tab.append(icon(id,'spot'),name);
+    tab.onclick=()=>openService(id,false);
+    rail.append(tab);
+  }
 }
 
 const headingDate=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:zone});
 function showHeading() {
   const heading=$('.neighborhood');
-  const [place,zip]=site?locationLabel(site):['Local services'];
+  const [place,zip]=site?(isEast(site)?east.locationLabel:locationLabel)(site):['Local services'];
   heading.textContent=place;
   if (site) heading.append(' ',node('span',zip,'zip'));
   const time=$('.meta time');
@@ -100,7 +116,7 @@ function showHeading() {
   }
 }
 function renderDetail() {
-  const [name]=catalog[chosen];
+  const [name]=activeCatalog[chosen];
   const answer=answers.get(chosen);
   const top=node('div',null,'detail-top');
   const heading=node('div');
@@ -119,7 +135,7 @@ function renderDetail() {
   }
   if (answer.note) panel.append(node('p',answer.note,'note'));
   if (answer.time) panel.append(node('p',answer.time,'status-date'));
-  serviceLinks(chosen,answer,panel,link);
+  (isEast(site)?east.serviceLinks:serviceLinks)(chosen,answer,panel,link);
 }
 function openService(id,focus=true) {
   const last=chosen;
@@ -147,6 +163,7 @@ function update(id,answer,time,asOf) {
 function reset() {
   site=null;
   openService(null,false);
+  renderGrid(catalog);
   answers.clear();
   for (const [id,entry] of Object.entries(catalog)) update(id,{value:entry[1],state:'idle'});
   syncMark();
@@ -172,23 +189,26 @@ async function addresses(number) {
   if (!addressFiles.has(key)) addressFiles.set(key,request(key+'.txt?v=1',true,'high'));
   const file=await addressFiles.get(key);
   if (!file) { addressFiles.delete(key); return null; }
-  return readAddresses(file,number);
+  return east.readAddresses(file,number);
 }
 const services=createServices(request,update,showHeading,()=>revision);
+const eastServices=east.createServices(request,update);
 
 function select(item,{save=true}={}) {
   const version=++revision;
   dismiss();
   input.blur();
   input.value=item.label.split(',')[0];
+  if (chosen) openService(null,false);
   site=item;
+  renderGrid(isEast(item)?east.catalog:catalog);
   message();
   if (save && !privacy.checked) setSaved(item.label,true);
   syncMark();
   showHeading();
   for (const id of values.keys()) update(id,{state:'loading',value:'Checking…'});
   const current=()=>version===revision;
-  services.run(item,save,current);
+  (isEast(item)?eastServices:services).run(item,save,current);
 }
 
 function closeList() {
@@ -244,7 +264,7 @@ async function lookup(submit) {
   const found=matches(rows,query);
   if (found[0]?.exact && !found[1]?.exact) {
     if (submit) return select(found[0]);
-    services.preview?.(found[0]);
+    services.preview?.(isEast(found[0])?null:found[0]);
   } else services.preview?.(null);
   if (submit) {
     input.focus();
@@ -306,6 +326,7 @@ function setSaved(label,keep) {
   if (keep) next.unshift(label);
   try {
     localStorage.setItem(savedKey,JSON.stringify(next));
+    localStorage.removeItem(east.savedKey);
     saved=next;
     return true;
   } catch {
@@ -314,7 +335,7 @@ function setSaved(label,keep) {
   }
 }
 window.addEventListener('storage',event=>{
-  if (event.key!==savedKey && event.key!==null) return;
+  if (event.key!==savedKey && event.key!==east.savedKey && event.key!==null) return;
   const prefilled=!site && input.value===saved[0];
   saved=readSaved();
   if (prefilled) input.value=saved[0]||'';
@@ -345,15 +366,15 @@ function flyout(button,title) {
 }
 $('.saved-button').onclick=event=>{
   if (!flyout(event.currentTarget,'Saved places')) return;
-  popup.append(node('p','Addresses you check appear here automatically. They’re saved only in this browser profile. Anyone using it can see them. Seattle and the Eastside have separate lists.'));
+  popup.append(node('p','Addresses you check appear here automatically. They’re saved only in this browser profile. Anyone using it can see them. Seattle and Eastside addresses appear together.'));
   const clear=node('button','Clear all saved addresses','forget');
   clear.onclick=()=>{
-    if (!confirm('Clear all saved addresses for this region from this browser profile?')) return;
-    try { localStorage.removeItem(savedKey); }
+    if (!confirm('Clear all saved addresses from this browser profile?')) return;
+    try { localStorage.removeItem(savedKey); localStorage.removeItem(east.savedKey); }
     catch { message('This browser blocked changes to saved places.'); return; }
     saved=[];
     clearSearch();
-    message('All saved addresses in this region cleared.');
+    message('All saved addresses cleared.');
     input.focus();
   };
   if (saved.length) popup.append(clear);

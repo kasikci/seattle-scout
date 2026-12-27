@@ -12,10 +12,10 @@ const cases=[
 
 async function verify(browser,width) {
   const site=new URL(process.argv[2]||'http://127.0.0.1:18744/');
-  const url=new URL('/eastside/',site);
+  const url=new URL('/',site);
   const page=await browser.newPage({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,
     colorScheme:width===320?'dark':'light',timezoneId:'America/Los_Angeles'});
-  page.setDefaultTimeout(7500);
+  page.setDefaultTimeout(20000);
   const errors=[],requests=[];
   page.on('pageerror',err=>errors.push(err.message));
   page.on('console',msg=>{ if (/content security policy/i.test(msg.text())) errors.push(msg.text()); });
@@ -29,15 +29,17 @@ async function verify(browser,width) {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   assert.equal((await page.goto(url.href)).status(),200);
-  assert.equal(await page.title(),'Eastside Scout · Services near you');
-  assert.equal(await page.locator('.region').getAttribute('href'),'/');
+  assert.equal(await page.title(),'Seattle Scout · Services near you');
+  assert.equal(await page.locator('a[href="/eastside/"]').count(),0);
   assert.equal(await input.inputValue(),'');
   for(const [city,street,hauler] of cases) {
     await check(street,city);
     assert.equal(await page.locator('.service[data-id=bins] .value').innerText(),hauler);
   }
-  assert.equal(requests.filter(u=>u.pathname.startsWith('/data/')).length,6);
-  assert.ok(requests.every(u=>u.origin===site.origin && (u.href===url.href || /^\/data\/eastside\/\d+\.txt\?v=1$/.test(u.pathname+u.search))));
+  const shards=requests.filter(u=>u.pathname.startsWith('/places/'));
+  assert.equal(shards.length,6);
+  assert.ok(shards.every(u=>u.origin===site.origin && /^\/places\/\d+\.txt\?v=1$/.test(u.pathname+u.search)));
+  assert.ok(requests.every(u=>!cases.some(([,street])=>decodeURIComponent(u.href).toLowerCase().includes(street.toLowerCase()))));
   for(const button of await page.locator('.service').all()) {
     await button.click();
     const href=await page.locator('.detail a').first().getAttribute('href');
@@ -56,14 +58,24 @@ async function verify(browser,width) {
   await privacy.uncheck();
   await page.locator('.saved-button').click();
   assert.match(await page.locator('.saved-place .place').first().innerText(),/Mercer Island/);
-  await page.evaluate(()=>localStorage.setItem('seattle-lookup:places',JSON.stringify(['400 Broad St, Seattle, WA 98109'])));
+  await page.locator('.saved-button').click();
+  await page.evaluate(()=>localStorage.setItem('seattle-lookup:eastside',JSON.stringify(['450 110th Ave NE, Bellevue, WA 98004'])));
+  await input.fill('400 Broad St, Seattle');
+  await input.press('Enter');
+  await page.locator('.service[data-id=snow]').waitFor();
+  await page.locator('.saved-button').click();
+  assert.match(await page.locator('.saved-place .place').first().innerText(),/400 Broad/);
+  assert.ok(await page.locator('.saved-place').count()>=7);
+  await page.locator('.saved-button').click();
+  await check('450 110th Ave NE','Bellevue');
+  await page.locator('.saved-button').click();
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Clear all saved addresses'}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('seattle-lookup:eastside')),null);
-  assert.match(await page.evaluate(()=>localStorage.getItem('seattle-lookup:places')),/400 Broad/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('seattle-lookup:places')),null);
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log('Six Eastside lookups, detail links, private mode and regional saves passed at '+width+'px');
+  console.log('Six Eastside lookups, Seattle switch, detail links, private mode and shared saves passed at '+width+'px');
 }
 module.exports=cases;
 if (require.main===module) (async()=>{

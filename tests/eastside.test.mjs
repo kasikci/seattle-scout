@@ -89,24 +89,18 @@ test('two cities sharing a street require a choice and postal aliases still work
   assert.equal(matches(rows,'100 Main St 98033')[0].area,'Kirkland');
 });
 
-test('Eastside has a small self-contained release and no Seattle feed requests',async()=>{
+test('one search page includes both service sets and preserves old bookmarks',async()=>{
   const {createHash}=await import('node:crypto');
-  const home=readFileSync('dist/index.html','utf8');
-  assert.match(home,/href="\/eastside\/"/);
-  const html=readFileSync('dist/eastside/index.html','utf8');
-  assert.match(html,/<title>Eastside Scout · Services near you<\/title>/);
-  assert.match(html,/href="\/"/);
-  assert.match(html,/connect-src 'self';/);
-  assert.doesNotMatch(html,/rel="(?:preconnect|preload|modulepreload|stylesheet)"|utilisocial|scoutReports=new Map|<script[^>]+src=|^import\s/m);
-  const bodies=[...html.matchAll(/<(script|style)[^>]*>([\s\S]*?)<\/\1>/g)];
-  assert.equal(bodies.length,2);
-  for(const [,tag,body] of bodies) {
+  const html=readFileSync('dist/index.html','utf8');
+  assert.doesNotMatch(html,/href="\/eastside\/"/);
+  assert.match(html,/id="sl-school"/);
+  assert.match(html,/id="sl-snow"/);
+  for(const [,tag,body] of html.matchAll(/<(script|style)[^>]*>([\s\S]*?)<\/\1>/g)){
     const hash=createHash('sha256').update(body).digest('base64');
-    assert.ok(html.includes(tag+"-src 'sha256-"+hash+"'"));
+    assert.ok(html.includes("'sha256-"+hash+"'"));
   }
-  assert.ok(gzipSync(html).length<26*1024);
-  const file=addressFile(450)+'.txt';
-  assert.deepEqual(readFileSync('docs'+file),readFileSync('dist'+file));
+  assert.match(readFileSync('dist/eastside/index.html','utf8'),/http-equiv="refresh" content="0;url=\/"/);
+  assert.deepEqual(readFileSync('docs'+addressFile(450)+'.txt'),readFileSync('dist'+addressFile(450)+'.txt'));
 });
 
 test('all covered cities have records in the right small release files',()=>{
@@ -126,16 +120,47 @@ test('all covered cities have records in the right small release files',()=>{
   assert.deepEqual(cities,new Set(eastCities));
 });
 
-test('both searches list the indexed communities, explain partial coverage and link across regions',()=>{
-  for (const [file,other] of [['index.html','/eastside/'],['eastside/index.html','/']]) {
-    const html=readFileSync('dist/'+file,'utf8');
-    const note=html.match(/<details class="coverage">([\s\S]*?)<\/details>/)?.[1];
-    assert.ok(note,file);
-    assert.ok(note.includes(eastCities.length+' Eastside communities'));
-    assert.ok(note.includes('href="'+other+'"'));
-    assert.match(note,/Seattle/);
-    assert.match(note,/Bothell \(King County only\)/);
-    assert.match(note,/Beaux Arts Village/);
-    for(const city of eastCities) assert.ok(note.includes(city),city);
+
+test('coverage lists all indexed communities in the common address box',()=>{
+  const html=readFileSync('dist/index.html','utf8');
+  const note=html.match(/<details class="coverage">([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(note.includes(eastCities.length+' Eastside communities'));
+  assert.match(note,/Seattle/);
+  assert.match(note,/Bothell \(King County only\)/);
+  assert.match(note,/Beaux Arts Village/);
+  for(const city of eastCities) assert.ok(note.includes(city),city);
+});
+
+test('one small download contains every Seattle and Eastside record for a house number',async()=>{
+  const {placeShard}=await import('../docs/lookup.mjs');
+  const files=new Map();
+  let stamp;
+  for(const dir of ['docs/addresses','docs/data/eastside']){
+    for(const name of readdirSync(dir)){
+      const rows=readFileSync(dir+'/'+name,'utf8').trimEnd().split('\n');
+      if(dir==='docs/data/eastside'){
+        const built=rows.shift();
+        stamp??=built;
+        assert.equal(stamp,built);
+      }
+      for(const row of rows){
+        if(dir==='docs/addresses'&&row.split('\t',2)[1]!=='Seattle')continue;
+        const id=placeShard(parseInt(row,10));
+        if(!files.has(id))files.set(id,[]);
+        files.get(id).push(row);
+      }
+    }
+  }
+  assert.equal(files.size,2357);
+  for(const [id,rows] of files){
+    const text=readFileSync('dist/places/'+id+'.txt','utf8');
+    assert.equal(text,stamp+'\n'+rows.sort().join('\n')+'\n');
+    assert.ok(gzipSync(text).length<10*1024,id+' compressed size');
+  }
+  for(const [number,city,street] of [[450,'BELLEVUE','450 110th Ave NE'],[400,'SEATTLE','400 Broad St']]){
+    const text=readFileSync('dist/places/'+placeShard(number)+'.txt','utf8');
+    const [item]=matches(readAddresses(text,number),street);
+    assert.equal(item.city,city);
+    assert.equal(item.exact,true);
   }
 });

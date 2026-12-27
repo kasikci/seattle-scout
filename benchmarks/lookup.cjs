@@ -10,7 +10,7 @@ const query=process.argv[5] && !process.argv[5].startsWith('--') ? process.argv[
 // Hold only service names and timing data, never addresses or query strings.
 function resource(url) {
   const path=new URL(url).pathname;
-  if (path.includes('/addresses/') || path.includes('/data/eastside/')) return 'address';
+  if (path.includes('/places/') || path.includes('/addresses/') || path.includes('/data/eastside/')) return 'address';
   if (/\/data\/\d+-\d+\.json$/.test(path)) return 'tile';
   if (path.endsWith('/query')) return path.includes('WinterWeather')?'snow':'water';
   return path.split('/').pop()||'html';
@@ -99,7 +99,7 @@ async function run(browser,trial) {
       });
       observer.observe(choices.parentNode,{childList:true,attributes:true,subtree:true});
     });
-    await input.fill(address);
+    await input.fill(city?address+', '+city:address);
     const choice=page.getByRole('option').first();
     await choice.waitFor({state:'visible',timeout:5000});
     data.match=elapsed();
