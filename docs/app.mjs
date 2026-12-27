@@ -1,5 +1,5 @@
 import * as east from './eastside.mjs';
-import { houseNumber, matches } from './lookup.mjs?v=1';
+import { houseNumber, matches } from './lookup.mjs?v=2';
 import { localDate, zone } from './services.mjs';
 import { addressFile, catalog, createServices, example, instructions, locationLabel, noMatch, savedKey, serviceLinks } from './seattle.mjs';
 
@@ -186,7 +186,7 @@ async function request(url,plain=false,priority='auto') {
 const addressFiles=new Map();
 async function addresses(number) {
   const key=addressFile(number);
-  if (!addressFiles.has(key)) addressFiles.set(key,request(key+'.txt?v=1',true,'high'));
+  if (!addressFiles.has(key)) addressFiles.set(key,request(key+'.txt?v=2',true,'high'));
   const file=await addressFiles.get(key);
   if (!file) { addressFiles.delete(key); return null; }
   return east.readAddresses(file,number);

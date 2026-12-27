@@ -21,25 +21,35 @@ async function verify(browser,width) {
   page.on('console',msg=>{ if (/content security policy/i.test(msg.text())) errors.push(msg.text()); });
   page.on('request',req=>requests.push(new URL(req.url())));
   const input=page.locator('#address');
-  async function check(street,city) {
+  async function check(street,city,area=city) {
     await input.fill(street+', '+city);
     await input.press('Enter');
     await page.waitForFunction(()=>document.querySelectorAll('.service .value[data-state="ready"]').length===9);
-    assert.equal(await page.locator('.neighborhood').evaluate(el=>el.firstChild.textContent),city);
+    assert.equal(await page.locator('.neighborhood').evaluate(el=>el.firstChild.textContent),area);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   assert.equal((await page.goto(url.href)).status(),200);
   assert.equal(await page.title(),'Seattle Scout · Services near you');
   assert.equal(await page.locator('a[href="/eastside/"]').count(),0);
   assert.equal(await input.inputValue(),'');
+  const additions=[
+    ['Renton','1055 S Grady Way'],
+    ['Renton','17009 140th Ave SE','Renton (unincorporated)'],
+    ['Redmond','22845 NE Cedar Park Crescent','Redmond (unincorporated)'],
+  ];
+  for(const [city,street,area] of additions) await check(street,city,area);
+  await page.locator('.saved-button').click();
+  await page.locator('.saved-place .place').first().click();
+  await page.locator('.service[data-id=school] .value[data-state=ready]').waitFor();
+  assert.match(await page.locator('.neighborhood').innerText(),/Redmond \(unincorporated\)/);
   for(const [city,street,hauler] of cases) {
     await check(street,city);
     assert.equal(await page.locator('.service[data-id=bins] .value').innerText(),hauler);
   }
   const shards=requests.filter(u=>u.pathname.startsWith('/places/'));
-  assert.equal(shards.length,6);
-  assert.ok(shards.every(u=>u.origin===site.origin && /^\/places\/\d+\.txt\?v=1$/.test(u.pathname+u.search)));
-  assert.ok(requests.every(u=>!cases.some(([,street])=>decodeURIComponent(u.href).toLowerCase().includes(street.toLowerCase()))));
+  assert.equal(shards.length,cases.length+additions.length);
+  assert.ok(shards.every(u=>u.origin===site.origin && /^\/places\/\d+\.txt\?v=2$/.test(u.pathname+u.search)));
+  assert.ok(requests.every(u=>![...cases,...additions].some(([,street])=>decodeURIComponent(u.href).toLowerCase().includes(street.toLowerCase()))));
   for(const button of await page.locator('.service').all()) {
     await button.click();
     const href=await page.locator('.detail a').first().getAttribute('href');
@@ -62,6 +72,10 @@ async function verify(browser,width) {
   await page.evaluate(()=>localStorage.setItem('seattle-lookup:eastside',JSON.stringify(['450 110th Ave NE, Bellevue, WA 98004'])));
   await input.fill('400 Broad St, Seattle');
   await input.press('Enter');
+  // Seattle cards also appear while the input is being edited. Wait until
+  // the actual selection is saved before opening the list on slow networks.
+  await page.locator('.mark[aria-pressed="true"]').waitFor();
+  assert.equal(await input.inputValue(),'400 Broad St');
   await page.locator('.service[data-id=snow]').waitFor();
   await page.locator('.saved-button').click();
   assert.match(await page.locator('.saved-place .place').first().innerText(),/400 Broad/);
@@ -75,7 +89,7 @@ async function verify(browser,width) {
   assert.equal(await page.evaluate(()=>localStorage.getItem('seattle-lookup:places')),null);
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log('Six Eastside lookups, Seattle switch, detail links, private mode and shared saves passed at '+width+'px');
+  console.log('Nine Eastside lookups, Seattle switch, detail links, private mode and shared saves passed at '+width+'px');
 }
 module.exports=cases;
 if (require.main===module) (async()=>{

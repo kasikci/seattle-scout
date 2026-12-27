@@ -21,6 +21,29 @@ test('out-of-region parcels and missing street locations are excluded',()=>{
   }
 });
 
+test('Renton city and county records retain the distinction even with the same postal city',()=>{
+  const parcel={...library,CTYNAME:'Renton',POSTALCTYNAME:'RENTON',LAT:47.47};
+  assert.deepEqual(parcelRow(parcel)?.slice(1,3),['Renton','']);
+  const county={...parcel,CTYNAME:null,LAT:47.395};
+  assert.deepEqual(parcelRow(county)?.slice(1,3),['Renton (unincorporated)','RENTON']);
+  assert.equal(parcelRow({...county,CTYNAME:'Kent'}),null);
+  assert.equal(parcelRow({...county,POSTALCTYNAME:'KENT'}),null);
+  assert.equal(parcelRow({...county,POSTALCTYNAME:null}),null);
+});
+
+test('a Redmond postal address outside the city matches by street, mailing city, ZIP and saved label',()=>{
+  const row=parcelRow({ADDR_FULL:'22845 NE CEDAR PARK CRES',CTYNAME:null,POSTALCTYNAME:'REDMOND',
+    ZIP5:'98053',LAT:47.68493042,LON:-122.03530515});
+  assert.ok(row);
+  const rows=readAddresses('1234567890000\n'+row.join('\t'),22845);
+  assert.equal(rows[0].area,'Redmond (unincorporated)');
+  for(const query of ['22845 NE Cedar Park Crescent','22845 NE Cedar Park Cres, Redmond',
+    '22845 NE Cedar Park Cres 98053','22845 NE Cedar Park Crescent, Redmond WA 98053',rows[0].label]){
+    assert.ok(matches(rows,query)[0]?.exact,query);
+  }
+  assert.deepEqual(matches(rows,'22845 NE Cedar Park Cres, Renton'),[]);
+});
+
 test('nearest facilities use the mapped point and retain a distance in meters',async()=>{
   const {nearest}=await import('../scripts/eastside.mjs');
   const find=nearest([
@@ -64,6 +87,56 @@ test('six civic addresses resolve nine local services, including school and util
   }
 });
 
+test('all nine results match public reference points in Renton, Fairwood and Redmond Ridge',()=>{
+  const city=findCityHall('1055 S Grady Way','Renton');
+  const county=findCityHall('17009 140th Avenue SE','Renton');
+  const ridge=findCityHall('22845 NE Cedar Park Crescent','Redmond');
+  // Checked against county and state spatial queries, plus Renton's own
+  // collection contract. Distances can change without changing the facility.
+  for(const [item,area,water,school,district,park,stop,station] of [
+    [city,'Renton','City of Renton','Renton',5,'Burnett Linear Park',46466,'Renton'],
+    [county,'Renton (unincorporated)','Cedar River Water and Sewer District','Renton',9,'Renton Park',59570,'Renton'],
+    [ridge,'Redmond (unincorporated)','City of Redmond','Lake Washington',3,'Redmond Ridge Park',72526,'Houghton'],
+  ]){
+    assert.equal(item.area,area);
+    const answers=eastAnswers(item,item.built);
+    assert.equal(Object.keys(answers).length,9);
+    assert.ok(Object.values(answers).every(a=>a.state==='ready'),area);
+    if(item!==city) assert.equal(answers.bins.value,'Waste Management');
+    else assert.match(answers.bins.url,/yourvoice\.rentonwa\.gov/);
+    assert.equal(answers.power.value,'Puget Sound Energy');
+    assert.equal(answers.water.value,water);
+    assert.equal(answers.sewer.value.replace(' & ',' and '),water);
+    assert.equal(answers.school.value,school);
+    assert.equal(answers.council.value,'District '+district);
+    assert.equal(answers.parks.title,park);
+    assert.equal(answers.transit.title,'Stop '+stop);
+    assert.equal(answers.waste.title,station+' Transfer Station');
+    assert.match(answers.water.url,/^https:/);
+    assert.match(answers.sewer.url,/^https:/);
+  }
+});
+
+test('Renton city collection changes at midnight Pacific and leaves county haulers alone',()=>{
+  const built=Date.parse('2027-03-31T23:59:59-07:00');
+  const item={city:'RENTON',built,facts:JSON.stringify(['Waste Management',null,null,null,null,null,null,null,null])};
+  const before=eastAnswers(item,built).bins;
+  assert.equal(before.value,'Republic Services');
+  assert.match(before.url,/^https:\/\/yourvoice\.rentonwa\.gov\//);
+  assert.equal(eastAnswers(item,built+1000).bins.value,'Recology');
+  assert.equal(eastAnswers({...item,city:'RENTON (UNINCORPORATED)'},built).bins.value,'Waste Management');
+  assert.equal(eastAnswers(item,built+8*86400000).bins.state,'unknown');
+});
+
+test('a Renton parcel mapped to Seattle City Light gets the provider and a link, no outage claim',()=>{
+  const built=Date.now();
+  const item={city:'RENTON',built,facts:JSON.stringify([null,'CITY OF SEATTLE - (WA)',null,null,null,null,null,null,null])};
+  const answer=eastAnswers(item,built).power;
+  assert.equal(answer.value,'Seattle City Light');
+  assert.match(answer.url,/^https:\/\/scl\.datacapable\.com\//);
+  assert.match(answer.note,/estimated/i);
+});
+
 test('outdated, conflicting or missing data never turns into a provider or outage claim',()=>{
   const item=findCityHall('450 110th Ave NE','Bellevue');
   for(const changes of [{built:0},{facts:null},{facts:'bad'},{built:item.built-8*86400000}]) {
@@ -78,6 +151,26 @@ test('outdated, conflicting or missing data never turns into a provider or outag
   for (const id of ['power','water','sewer']) assert.equal(results[id].state,'unknown');
   assert.equal(results.bins.state,'ready');
   assert.throws(()=>readAddresses('bad data',450));
+});
+
+test('absent water and sewer polygons link to county records without guessing a connection',()=>{
+  const built=Date.now();
+  const item={city:'REDMOND (UNINCORPORATED)',built,
+    facts:JSON.stringify(['Waste Management',null,'-','-',null,null,null,null,null])};
+  const {water,sewer,bins}=eastAnswers(item,built);
+  for(const answer of [water,sewer]){
+    assert.equal(answer.state,'unknown');
+    assert.equal(answer.value,'No mapped area');
+    assert.match(answer.url,/^https:\/\/kingcounty\.gov\//);
+  }
+  assert.match(sewer.note,/does not confirm/i);
+  assert.equal(bins.state,'ready');
+});
+
+test('boundary conflicts, malformed provider names and invalid distances stay unverified',()=>{
+  const built=Date.now();
+  const item={built,facts:JSON.stringify(['null',null,'undefined','?',null,null,[-1,'Park'],[0,null],null])};
+  for(const answer of Object.values(eastAnswers(item,built))) assert.equal(answer.state,'unknown');
 });
 
 test('two cities sharing a street require a choice and postal aliases still work',()=>{
@@ -117,7 +210,7 @@ test('all covered cities have records in the right small release files',()=>{
       assert.equal(path,addressFile(parseInt(street,10))+'.txt');
     }
   }
-  assert.deepEqual(cities,new Set(eastCities));
+  assert.deepEqual(cities,new Set([...eastCities,'Redmond (unincorporated)','Renton (unincorporated)']));
 });
 
 
@@ -128,7 +221,31 @@ test('coverage lists all indexed communities in the common address box',()=>{
   assert.match(note,/Seattle/);
   assert.match(note,/Bothell \(King County only\)/);
   assert.match(note,/Beaux Arts Village/);
+  assert.match(note,/unincorporated King County/i);
+  assert.match(note,/Redmond and Renton/);
   for(const city of eastCities) assert.ok(note.includes(city),city);
+});
+
+test('every expansion retains per-service coverage across all areas, including known map gaps',async()=>{
+  const {coverage}=await import('../scripts/coverage.mjs');
+  // Rounded down from the reviewed December 2026 snapshot. Investigate any
+  // regression against the source before accepting a new service-area gap.
+  const exceptions={
+    'Medina':{power:85},
+    'North Bend':{sewer:70},
+    'Redmond (unincorporated)':{water:95,sewer:46},
+    'Renton (unincorporated)':{sewer:74},
+  };
+  const report=coverage();
+  assert.deepEqual(new Set(report.keys()),new Set([...eastCities,'Redmond (unincorporated)','Renton (unincorporated)']));
+  for(const [area,{total,ready}] of report){
+    assert.ok(total>0,area);
+    assert.equal(Object.keys(ready).length,9);
+    for(const [id,n] of Object.entries(ready)){
+      const minimum=exceptions[area]?.[id]??98;
+      assert.ok(n*100>=minimum*total,area+' '+id+' verified '+n+' of '+total+' (expected at least '+minimum+'%)');
+    }
+  }
 });
 
 test('one small download contains every Seattle and Eastside record for a house number',async()=>{
@@ -151,7 +268,7 @@ test('one small download contains every Seattle and Eastside record for a house 
       }
     }
   }
-  assert.equal(files.size,2357);
+  assert.equal(files.size,2861);
   for(const [id,rows] of files){
     const text=readFileSync('dist/places/'+id+'.txt','utf8');
     assert.equal(text,stamp+'\n'+rows.sort().join('\n')+'\n');

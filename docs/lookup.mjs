@@ -4,7 +4,7 @@ const abbreviations = {
   TERRACE: 'TER', NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W',
   NORTHEAST: 'NE', NORTHWEST: 'NW', SOUTHEAST: 'SE', SOUTHWEST: 'SW',
   WASHINGTON: 'WA', AV: 'AVE', WY: 'WAY', CIRCLE: 'CIR', ALLEY: 'ALY',
-  TERR: 'TER', PKY: 'PKWY', BLV: 'BLVD', PLAZA: 'PLZ', CREST: 'CRST',
+  TERR: 'TER', PKY: 'PKWY', BLV: 'BLVD', PLAZA: 'PLZ', CREST: 'CRST', CRESCENT: 'CRES',
 };
 
 export function normalize(text) {
@@ -36,7 +36,7 @@ export const eastShard = number => number % 1021;
 
 // Shared search files cover both regions. Keep similar group sizes to the
 // previous Eastside-only downloads even with twice as many address labels.
-export const placeShard = number => number % 2357;
+export const placeShard = number => number % 2861;
 
 const direction = /^(N|NE|NW|S|SE|SW|E|W)$/;
 

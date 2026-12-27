@@ -7,7 +7,7 @@ import { feed } from '../docs/outages.mjs';
 import { snowFeed } from '../docs/live.mjs';
 import { waterFeed } from '../docs/sources.mjs';
 import { placeShard } from '../docs/lookup.mjs';
-import { eastCities } from './eastside.mjs';
+import { countyPostalCities, eastCities } from './eastside.mjs';
 const read=name=>readFileSync('docs/'+name,'utf8');
 // ArcGIS permits 30s of caching. Fetch once per navigation, bypassing
 // the browser cache even when a user reloads within that window.
@@ -27,7 +27,10 @@ function coverageNote() {
   const cities=eastCities.map(city=>names[city]||city).sort();
   return '<details class="coverage"><summary>Seattle and '+cities.length+' Eastside communities</summary>'+
     '<p>Enter a street and city above. The nine services change with your address.</p><p>'+
-    new Intl.ListFormat('en-US').format(cities)+'.</p></details>';
+    new Intl.ListFormat('en-US').format(cities)+'.</p>'+
+    '<p>We also cover mapped addresses in unincorporated King County with '+
+    new Intl.ListFormat('en-US').format(countyPostalCities)+' mailing addresses. Enter the mailing city or ZIP. '+
+    'Water and sewer maps have gaps, especially outside city limits.</p></details>';
 }
 
 function page() {

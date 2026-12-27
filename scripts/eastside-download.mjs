@@ -1,13 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
-import { eastCities } from './eastside.mjs';
+import { countyPostalCities, eastCities } from './eastside.mjs';
 
 const county='https://services.arcgis.com/Ej0PsM5Aw677QF1W/arcgis/rest/services/';
 const electric='https://services6.arcgis.com/tboeqGwETr5ppr5Q/arcgis/rest/services/Electric_Retail_Service_Territories';
-const cities=eastCities.map(city=>"'"+city.toUpperCase()+"'").join(',');
+const names=cities=>cities.map(city=>"'"+city.toUpperCase()+"'").join(',');
 const layers={
   parcels:['PARCEL_ADDRESS_PUB_AREA_3069','ADDR_FULL,CTYNAME,POSTALCTYNAME,ZIP5,LAT,LON',
-    'CTYNAME IN ('+cities+') AND LAT IS NOT NULL AND LON IS NOT NULL'],
+    '(CTYNAME IN ('+names(eastCities)+') OR (CTYNAME IS NULL AND POSTALCTYNAME IN ('+
+    names(countyPostalCities)+'))) AND LAT IS NOT NULL AND LON IS NOT NULL'],
   bins:['WASTE_HAULER_SERVICE_AREA_840','Hauler'],
   power:[electric,'NAME,YEAR',"NAME LIKE 'PUGET SOUND%' OR NAME LIKE 'CITY OF SEATTLE%' OR NAME LIKE 'TANNER%' OR NAME LIKE '%SNOHOMISH%'"],
   water:['WTR_SERV_AREA_271','NAME'],

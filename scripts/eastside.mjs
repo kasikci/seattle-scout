@@ -5,18 +5,22 @@ import { eastShard } from '../docs/lookup.mjs';
 
 // Public parcel addresses only. The assessor's owner and mailing fields aren't requested.
 export const eastCities = [
-  'Bellevue','Kirkland','Redmond','Issaquah','Sammamish','Mercer Island',
+  'Bellevue','Kirkland','Redmond','Issaquah','Sammamish','Mercer Island','Renton',
   'Beaux Arts','Clyde Hill','Hunts Point','Medina','Yarrow Point','Newcastle',
   'Woodinville','Kenmore','Bothell','Snoqualmie','North Bend','Duvall','Carnation',
 ];
+export const countyPostalCities=['Redmond','Renton'];
 const cityNames=new Map(eastCities.map(city=>[city.toUpperCase(),city]));
+const countyNames=new Map(countyPostalCities.map(city=>[city.toUpperCase(),city+' (unincorporated)']));
 
 export function parcelRow({ADDR_FULL,CTYNAME,POSTALCTYNAME,ZIP5,LAT,LON}) {
-  const city=cityNames.get(CTYNAME?.trim().toUpperCase());
+  const postal=POSTALCTYNAME?.trim()||'';
+  // Only a null jurisdiction can fall back to the mailing city. Keep its
+  // postal name as a searchable alias while labeling the county explicitly.
+  const city=CTYNAME===null?countyNames.get(postal.toUpperCase()):cityNames.get(CTYNAME?.trim().toUpperCase());
   const street=ADDR_FULL?.trim().replace(/\s+/g,' ').toUpperCase();
   if (!city || !street || !/^[1-9]\d{0,5}[A-Z]?\s+\S/.test(street) ||
-      !(LAT>47.4 && LAT<47.85 && LON>-122.32 && LON< -121.65)) return null;
-  const postal=POSTALCTYNAME?.trim()||'';
+      !(LAT>47.39 && LAT<47.85 && LON>-122.32 && LON< -121.65)) return null;
   return [street,city,postal.toUpperCase()===city.toUpperCase()?'':postal,
     ZIP5||'',Math.round((LAT-47)*1e6),Math.round((-122-LON)*1e6)];
 }
@@ -74,7 +78,9 @@ export function buildEastside() {
     cities.add(row[1]);
     rows.add(row.join('\t'));
   }
-  if (rows.size<100000 || cities.size!==eastCities.length) throw Error('Incomplete Eastside addresses');
+  if (rows.size<100000 || ![...eastCities,...countyNames.values()].every(name=>cities.has(name))) {
+    throw Error('Incomplete Eastside addresses');
+  }
   const files=new Map();
   for (const row of rows) {
     const cols=row.split('\t');
@@ -91,7 +97,7 @@ export function buildEastside() {
   for (const [key,lines] of files) {
     writeFileSync(dir+'/'+key+'.txt',built+'\n'+lines.sort().join('\n')+'\n');
   }
-  console.log('Eastside:',rows.size,'address points in',cities.size,'cities and',files.size,'files');
+  console.log('Eastside:',rows.size,'address points in',eastCities.length,'cities plus county areas and',files.size,'files');
 }
 
 if (process.argv[1]===fileURLToPath(import.meta.url)) buildEastside();

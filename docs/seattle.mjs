@@ -1,4 +1,4 @@
-import { placeShard } from './lookup.mjs?v=1';
+import { placeShard } from './lookup.mjs?v=2';
 import { bathrooms, bins, council, day, localDate, nearby, unknown, zone } from './services.mjs';
 import { areaCatalog, power, powerFeed, recentReports, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
 import { tile } from './geo.mjs';
@@ -29,7 +29,7 @@ export function serviceLinks(chosen,answer,panel,link) {
 }
 
 export function instructions(popup,node) {
-  popup.append(node('p','Enter an address in Seattle or one of the 19 Eastside communities. Seattle has nine local services, including live reports. Eastside results show mapped providers and facilities. Check the utility link for live outages.'),
+  popup.append(node('p','Enter a street address and city. Seattle results include live reports. Eastside results show mapped providers and facilities. For unincorporated areas, enter the mailing city. Check the utility link for live outages.'),
     node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
     node('p','Independent estimates only. City reports can lag. Public data from Seattle, Washington State and King County GIS. Data provided by permission of King County. Do not resell King County data.'));
 }

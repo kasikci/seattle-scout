@@ -1,4 +1,4 @@
-import { candidates, eastShard } from './lookup.mjs?v=1';
+import { candidates, eastShard } from './lookup.mjs?v=2';
 import { day, localDate, unknown } from './services.mjs';
 
 export const savedKey='seattle-lookup:eastside';
@@ -43,6 +43,11 @@ const utilities={
   'City of Beaux Arts':'https://www.beauxarts-wa.gov/water-department',
   'City of North Bend':'https://northbendwa.gov/281/Utility-Billing',
   'City of Renton':'https://www.rentonwa.gov/City-Services/Utilities/Utility-Billing-Rates',
+  'Soos Creek Water and Sewer District':'https://www.sooscreek.com/',
+  'Cedar River Water and Sewer District':'https://www.crwsd.com/',
+  'King County Water District 90':'https://www.kcwd90.com/',
+  'Union Hill Water Association':'https://www.uhwa.org/',
+  'Ames Lake Water Association':'https://ameslkwater.org/',
   'City of Snoqualmie':'https://www.snoqualmiewa.gov/932/Utility-Billing-Rates',
   'Northshore Utility District':'https://www.nud.net/about-us/contact-us/',
   'Sammamish Plateau Water':'https://spwater.org/319/Contact-the-District',
@@ -82,25 +87,40 @@ export function eastAnswers(item,now=Date.now()) {
   const [bins,power,water,sewer,school,district,park,stop,station]=facts;
   const results={};
   function area(id,name,note) {
-    if (!name || name==='?' || name==='-') return results[id]=unknown(gap);
+    if (name==='-' && (id==='water'||id==='sewer')) {
+      const sewer=id==='sewer';
+      const detail=sewer?'No sewer area on the county map. This does not confirm septic service.':
+        'No water area on the county map. Check the water system records.';
+      return results[id]={...unknown(detail,'No mapped area'),source:sewer?'Septic records':'Water systems',
+        url:countySite+'dph/health-safety/environmental-health/'+(sewer?'on-site-sewage-systems/oss-system-records':
+          'healthy-water-air-soil/drinking-water/more-info-water-systems')};
+    }
+    if (typeof name!=='string' || !name.trim() || ['?','-','null','undefined'].includes(name)) return results[id]=unknown(gap);
     const answer=ready(name,name,note);
-    const url=id==='school'?schools[name]:utilities[name];
+    const url=id==='school'?schools[name]:utilities[name]||utilities[name.replace(' & ',' and ')];
     if (url) Object.assign(answer,{url,source:id==='school'?'School boundaries':'Utility contacts'});
     results[id]=answer;
   }
-  area('bins',bins,'Residential collection area. Check your hauler for pickup days and holiday changes.');
+  // The county hauler layer disagrees with Renton's published city contract.
+  // A Renton postal address outside city limits still uses the mapped hauler.
+  if (item.city==='RENTON') {
+    const name=localDate(now)<'2027-04-01'?'Republic Services':'Recology';
+    results.bins={...ready(name,name,'Renton city collection changes from Republic Services to Recology on April 1, 2027.'),
+      source:'Renton collection FAQ',url:'https://yourvoice.rentonwa.gov/solid-waste-provider/widgets/119495/faqs'};
+  } else area('bins',bins,'Residential collection area. Check your hauler for pickup days and holiday changes.');
   area('water',water,'Mapped water service area. Confirm individual connections and interruptions with your utility.');
   area('sewer',sewer,'A sewer service area can include homes on septic systems. Confirm the connection with the utility.');
   area('school',school,'District boundary only. Ask the district about individual school assignments.');
   results.council=/^[1-9]$/.test(district)
     ?ready('District '+district,'King County District '+district,'See the council directory for your representative and contact information.')
     :unknown(gap);
-  const provider=providers[power];
+  const provider=item.city==='RENTON' && power==='CITY OF SEATTLE - (WA)'
+    ?['Seattle City Light','City Light outage map','https://scl.datacapable.com/map/']:providers[power];
   if (provider) {
     const [name,source,url]=provider;
     results.power={...ready(name,name,'Estimated from 2022 electric service territories. Check the utility for current outages.'),source,url};
   } else results.power=unknown('We can’t verify the electric provider here. Check your utility bill for outage contacts.');
-  const near=(entry,describe)=>Array.isArray(entry) && Number.isFinite(entry[0]) && entry[1]
+  const near=(entry,describe)=>Array.isArray(entry) && Number.isFinite(entry[0]) && entry[0]>=0 && entry[1]
     ?describe(distanceLabel(entry[0])):unknown('No location could be verified. Check the official source.');
   results.parks=near(park,d=>ready(park[1]+' · '+d,park[1],
     'Straight-line distance to the mapped center. Check entrances, access and hours before you go.',

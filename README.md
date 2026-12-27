@@ -1,6 +1,6 @@
 # Seattle Scout
 
-[Seattle Scout](https://seattle.bariskasikci.org/) is an independent, unofficial guide to nine Seattle services. Select a street address to check them together. Confirmed street addresses are saved in this browser automatically and can be removed under **Saved places**.
+[Seattle Scout](https://seattle.bariskasikci.org/) is an independent guide to services in Seattle and 20 Eastside communities. Enter a street address and city to check nine services together. Confirmed street addresses are saved in this browser automatically and can be removed under **Saved places**.
 
 ## Build locally
 
@@ -26,20 +26,28 @@ Choose the **eastside** option for five cold and repeat pairs in each of the six
 
 ## Eastside coverage
 
-[Open Seattle Scout](https://seattle.bariskasikci.org/) and use the same search box for either region. Try **450 110th Ave NE, Bellevue**. Add the city or ZIP if multiple towns use the same street name. The page covers Bellevue, Redmond, Kirkland, Issaquah, Sammamish, Mercer Island, Beaux Arts, Bothell (King County portion), Carnation, Clyde Hill, Duvall, Hunts Point, Kenmore, Medina, Newcastle, North Bend, Snoqualmie, Woodinville and Yarrow Point. Only mapped parcel addresses are included. Some individual buildings and units have no separate entry.
+[Open Seattle Scout](https://seattle.bariskasikci.org/) and use the same search box for either region. Try **450 110th Ave NE, Bellevue**. Add the city or ZIP if multiple towns use the same street name. The page covers Bellevue, Redmond, Kirkland, Issaquah, Sammamish, Mercer Island, Renton, Beaux Arts, Bothell (King County portion), Carnation, Clyde Hill, Duvall, Hunts Point, Kenmore, Medina, Newcastle, North Bend, Snoqualmie, Woodinville and Yarrow Point. Only mapped parcel addresses are included. Some individual buildings and units have no separate entry.
 
-Each full build matches [King County public parcel addresses](https://www.arcgis.com/home/item.html?id=203f285e0db44975abc96940345f1454) against the following public layers. No owner or mailing information is requested.
+For unincorporated King County addresses with a Redmond or Renton mailing city, use the mailing city or ZIP. The result says **(unincorporated)** and uses the parcel location for services. A mailing city never overrides a different municipality. Try **1055 S Grady Way, Renton**, **17009 140th Ave SE, Renton** or **22845 NE Cedar Park Crescent, Redmond**.
 
-- [Garbage collection](https://www.arcgis.com/home/item.html?id=5a6d22048b684e2ca1bb9840beb93251), [water](https://www.arcgis.com/home/item.html?id=9eea77554b4d43b283fd81059f5a8d9f) and [sewer](https://www.arcgis.com/home/item.html?id=c03ea3481bb74540a26b132f265ad49a) are mapped providers. Confirm actual service and pickup days with the provider.
-- [Electric territories](https://www.arcgis.com/home/item.html?id=9e155fedbb324335931f77b9b8956627) are estimates from 2022. The power card links to the [PSE](https://www.pse.com/en/outage/outage-map) or [Tanner](https://tannerelectric.outagemap.coop/) outage map. It makes no determination about live outage status. Ambiguous borders and unexpected territory codes stay unverified.
+Each full build matches [King County public parcel addresses](https://www.arcgis.com/home/item.html?id=203f285e0db44975abc96940345f1454) against the following public layers. The parcel query uses the street, jurisdiction, postal city, ZIP and coordinates. It requests no owner details or owner mailing address.
+
+- [Garbage collection](https://www.arcgis.com/home/item.html?id=5a6d22048b684e2ca1bb9840beb93251), [water](https://www.arcgis.com/home/item.html?id=9eea77554b4d43b283fd81059f5a8d9f) and [sewer](https://www.arcgis.com/home/item.html?id=c03ea3481bb74540a26b132f265ad49a) are mapped providers. Confirm actual service and pickup days with the provider. Inside Renton, the [city collection contract](https://yourvoice.rentonwa.gov/solid-waste-provider/widgets/119495/faqs) takes precedence over the county map. Republic Services serves the city through March 31, 2027, and Recology starts April 1, Pacific time. Unincorporated addresses keep the mapped hauler. A missing water or sewer polygon does not establish a well or septic system.
+- [Electric territories](https://www.arcgis.com/home/item.html?id=9e155fedbb324335931f77b9b8956627) are estimates from 2022. The power card links to the [PSE](https://www.pse.com/en/outage/outage-map), [Tanner](https://tannerelectric.outagemap.coop/) or, for mapped Renton parcels, [Seattle City Light](https://scl.datacapable.com/map/) outage map. It makes no determination about live outage status. Ambiguous borders and unexpected territory codes stay unverified.
 - [School districts](https://www.arcgis.com/home/item.html?id=ff3fd774c20247909813b858b2b85bb5) and [King County Council districts](https://www.arcgis.com/home/item.html?id=44188702a83b41dca9e34ad2f3294d43) are determined by the parcel location. Check school assignments and current representatives with the linked offices.
 - The closest [transit stop](https://www.arcgis.com/home/item.html?id=554131a77997491bb84114223da5511d), [public park center](https://www.arcgis.com/home/item.html?id=cde46d58c5f1458bab4ac0c984540a19) and [county transfer station](https://www.arcgis.com/home/item.html?id=abd49cccb693432fabfb373d55899f4b) use approximate straight-line distances. They do not predict routes, access, hours or availability.
 
-The daily build merges Seattle and Eastside records into 2,357 shared files under `places/`. Each file carries the Eastside snapshot time. The page shows nine services for the selected address. If two cities have an exact match, choose one or add a city or ZIP. The five-minute Seattle report refresh reuses them. Snapshots older than seven days are marked unverified, and the original source records may be older. [King County GIS terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) apply. Do not resell the data.
+The daily build merges Seattle and Eastside records into 2,861 shared files under `places/`. Each file carries the Eastside snapshot time. The page shows nine services for the selected address. If two cities have an exact match, choose one or add a city or ZIP. The five-minute Seattle report refresh reuses them. Snapshots older than seven days are marked unverified, and the original source records may be older. [King County GIS terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) apply. Do not resell the data.
 
 Matching happens in the browser. The host sees the requested number group, never the typed street as a query. One Saved places list includes prior Seattle and Eastside entries. Clearing it removes both lists from this browser profile. Private mode applies to both regions in this tab. The page starts Seattle’s citywide reports on load without sending the search text. Eastside results use the address file alone.
 
 Run `node scripts/build.mjs` for the first build. After UI edits run `node scripts/pack.mjs` to recreate the shared page. Older Eastside bookmarks redirect to the main search. Run `node --test tests/eastside.test.mjs` and, with the local preview and Playwright available, `node benchmarks/eastside.cjs http://127.0.0.1:18744/`.
+
+### Checking coverage before an expansion
+
+Run `node scripts/coverage.mjs` after packing to print aggregate CSV for each Eastside area. Counts use distinct address labels, with conflicting parcels, complete nine-card answers and each service reported separately. A ready card means the snapshot supports a result. It cannot certify an individual connection. Seattle has separate live checks.
+
+For each new jurisdiction or postal area, check a public landmark against the nine agency layers and local sources. Add those expectations to `tests/eastside.test.mjs` and exercise a real search in `benchmarks/eastside.cjs`. Run `node --test` before release. The coverage test checks every area and service against a 98% floor except for documented gaps in power in Medina, sewer in North Bend and the two unincorporated areas, and water outside Redmond. Review any change with the provider. Leave absent or conflicting results unverified.
 
 ## Scope of the nine answers
 
