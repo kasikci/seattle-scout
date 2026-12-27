@@ -32,16 +32,12 @@ async function verify(browser,width) {
   assert.equal(await page.title(),'Seattle Scout · Services near you');
   assert.equal(await page.locator('a[href="/eastside/"]').count(),0);
   assert.equal(await input.inputValue(),'');
-  const additions=[
-    ['Renton','1055 S Grady Way'],
-    ['Renton','17009 140th Ave SE','Renton (unincorporated)'],
-    ['Redmond','22845 NE Cedar Park Crescent','Redmond (unincorporated)'],
-  ];
-  for(const [city,street,area] of additions) await check(street,city,area);
+  const additions=require('./expansion.json');
+  for(const [area,street,variant] of additions) await check(variant||street,area.split(' (')[0],area);
   await page.locator('.saved-button').click();
   await page.locator('.saved-place .place').first().click();
   await page.locator('.service[data-id=school] .value[data-state=ready]').waitFor();
-  assert.match(await page.locator('.neighborhood').innerText(),/Redmond \(unincorporated\)/);
+  assert.equal(await page.locator('.neighborhood').evaluate(el=>el.firstChild.textContent),additions.at(-1)[0]);
   for(const [city,street,hauler] of cases) {
     await check(street,city);
     assert.equal(await page.locator('.service[data-id=bins] .value').innerText(),hauler);
@@ -49,7 +45,8 @@ async function verify(browser,width) {
   const shards=requests.filter(u=>u.pathname.startsWith('/places/'));
   assert.equal(shards.length,cases.length+additions.length);
   assert.ok(shards.every(u=>u.origin===site.origin && /^\/places\/\d+\.txt\?v=2$/.test(u.pathname+u.search)));
-  assert.ok(requests.every(u=>![...cases,...additions].some(([,street])=>decodeURIComponent(u.href).toLowerCase().includes(street.toLowerCase()))));
+  const streets=[...cases.map(row=>row[1]),...additions.flatMap(row=>row.slice(1))];
+  assert.ok(requests.every(u=>!streets.some(street=>decodeURIComponent(u.href).toLowerCase().includes(street.toLowerCase()))));
   for(const button of await page.locator('.service').all()) {
     await button.click();
     const href=await page.locator('.detail a').first().getAttribute('href');

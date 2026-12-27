@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       eastside:
-        description: Test the six Eastside cities instead of Seattle
+        description: Test the six Eastside cities and the expansion separately
         type: boolean
         default: false
 
@@ -43,3 +43,12 @@ jobs:
           else
             node benchmarks/check.mjs .cache/times.jsonl
           fi
+      - name: Measure expansion addresses
+        if: ${{ !cancelled() && inputs.eastside }}
+        run: |
+          NODE_PATH=./.cache/node_modules node benchmarks/lookup.cjs .cache/expansion.jsonl 30 https://seattle.bariskasikci.org/ --expansion
+      - name: Record expansion measurements
+        if: ${{ !cancelled() && inputs.eastside }}
+        run: |
+          if [[ -s .cache/expansion.jsonl ]]; then cat .cache/expansion.jsonl; fi
+          node benchmarks/check.mjs .cache/expansion.jsonl --eastside

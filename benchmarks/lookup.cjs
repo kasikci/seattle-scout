@@ -4,7 +4,8 @@ const out=process.argv[2]||'.cache/lookup.jsonl';
 const runs=Number(process.argv[3]||5);
 const url=process.argv[4]||'http://127.0.0.1:18745/';
 const original=process.argv.includes('--power');
-const eastside=process.argv.includes('--eastside')?require('./eastside.cjs'):null;
+const eastside=process.argv.includes('--expansion')?require('./expansion.json'):
+  process.argv.includes('--eastside')?require('./eastside.cjs'):null;
 const query=process.argv[5] && !process.argv[5].startsWith('--') ? process.argv[5] : '5614 22nd Ave NW';
 
 // Hold only service names and timing data, never addresses or query strings.
@@ -99,7 +100,8 @@ async function run(browser,trial) {
       });
       observer.observe(choices.parentNode,{childList:true,attributes:true,subtree:true});
     });
-    await input.fill(city?address+', '+city:address);
+    // Search with the mailing city but require the actual jurisdiction below.
+    await input.fill(city?address+', '+city.split(' (')[0]:address);
     const choice=page.getByRole('option').first();
     await choice.waitFor({state:'visible',timeout:5000});
     data.match=elapsed();

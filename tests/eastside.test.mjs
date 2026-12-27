@@ -117,6 +117,19 @@ test('all nine results match public reference points in Renton, Fairwood and Red
   }
 });
 
+test('expansion benchmark searches by mailing city and selects the correct jurisdiction',()=>{
+  const cases=JSON.parse(readFileSync('benchmarks/expansion.json','utf8'));
+  assert.deepEqual(new Set(cases.map(([area])=>area)),new Set([
+    'Renton','Renton (unincorporated)','Redmond (unincorporated)',
+  ]));
+  for(const [area,street,variant] of cases){
+    const city=area.split(' (')[0];
+    const item=findCityHall(street,city);
+    assert.ok(item.label.startsWith(street+', '+area+','));
+    if(variant) assert.equal(findCityHall(variant,city).label,item.label);
+  }
+});
+
 test('Renton city collection changes at midnight Pacific and leaves county haulers alone',()=>{
   const built=Date.parse('2027-03-31T23:59:59-07:00');
   const item={city:'RENTON',built,facts:JSON.stringify(['Waste Management',null,null,null,null,null,null,null,null])};

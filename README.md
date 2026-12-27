@@ -22,7 +22,9 @@ The production benchmark records `siteBytes` from the site origin and `bytes` fr
 
 The manual **Check production lookup times** workflow runs `benchmarks/lookup.cjs` with Chrome and Playwright 1.58.2 against the public URL. It records 30 cold and repeat visits each. Run `node benchmarks/check.mjs <results.jsonl>` to check a new series. All 30 fresh contexts must show nine successful results, with the direct checks completed in less than 1,000 ms on every visit. The workflow is independent of the publishing schedule.
 
-Choose the **eastside** option for five cold and repeat pairs in each of the six priority cities. The default still tests Seattle. To reproduce the Eastside run with Playwright available, use `node benchmarks/lookup.cjs .cache/east-times.jsonl 30 https://seattle.bariskasikci.org/ --eastside` with a fresh output file and `node benchmarks/check.mjs .cache/east-times.jsonl --eastside`. The timer includes navigation, matching and selecting the address. It ends when all nine mapped results are shown. It excludes any later visit to a linked agency website.
+Choose the **eastside** option for two independent sets of 30 cold and repeat pairs on the same runner. The first covers the six priority cities. The second covers Renton, Fairwood and Redmond Ridge. The default still tests Seattle. The timer includes navigation, matching and selecting the address. It ends when all nine mapped results are shown. It excludes any later visit to a linked agency website.
+
+With Playwright available, run `node benchmarks/lookup.cjs .cache/east-times.jsonl 30 https://seattle.bariskasikci.org/ --eastside` or use `--expansion` with a fresh output file for the new areas. Check either file with `node benchmarks/check.mjs .cache/east-times.jsonl --eastside`. When expanding coverage, add a public landmark to `benchmarks/expansion.json` with the expected jurisdiction, displayed street and optional alternate spelling.
 
 ## Eastside coverage
 
