@@ -1,20 +1,7 @@
-import { addressShard, candidates, houseNumber, matches } from './lookup.mjs?v=1';
-import { bathrooms, bins, council, day, localDate, nearby, unknown, zone } from './services.mjs';
-import { areaCatalog, power, powerFeed, recentReports, snow, snowFeed, snowLayers, stamp, water } from './live.mjs';
-import { tile } from './geo.mjs';
-import { sources, waterFeed } from './sources.mjs';
+import { houseNumber, matches } from './lookup.mjs?v=1';
+import { localDate, zone } from './services.mjs';
+import { addressFile, catalog, createServices, example, instructions, locationLabel, noMatch, readAddresses, savedKey, serviceLinks } from './seattle.mjs';
 
-const catalog = {
-  bins:['Bin collection','Which bins go out?','Seattle Public Utilities'],
-  power:['Power outages','Is the power out?','Seattle City Light'],
-  water:['Water outages','Any shutoffs planned?','Seattle Public Utilities'],
-  snow:['Snow removal','Recent plow tracks','SDOT'],
-  parking:['Street parking','Rates and time limits','SDOT'],
-  potholes:['Potholes','Reports and repairs','SDOT'],
-  permits:['Construction','Nearby permits','Shaping Seattle'],
-  restrooms:['Public restrooms','Nearest park facilities','Seattle Parks'],
-  council:['City Council','Who represents me?','Seattle City Council'],
-};
 const $ = selector => document.querySelector(selector);
 const input = $('#address');
 const list = $('#sl-choices');
@@ -22,7 +9,6 @@ const popup = $('#sl-fly');
 const grid = $('.services');
 const mark = $('.mark');
 const rail = $('.rail');
-const savedKey = 'seattle-lookup:places';
 const privateKey = 'seattle-lookup:private';
 const privacy = $('#private');
 const saveNote = $('#save-note');
@@ -103,8 +89,9 @@ for (const [id,[name,question]] of Object.entries(catalog)) {
 const headingDate=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:zone});
 function showHeading() {
   const heading=$('.neighborhood');
-  heading.textContent=site?.area || (site?'Seattle':'Local services');
-  if (site) heading.append(' ',node('span','Seattle, WA '+site.zip,'zip'));
+  const [place,zip]=site?locationLabel(site):['Local services'];
+  heading.textContent=place;
+  if (site) heading.append(' ',node('span',zip,'zip'));
   const time=$('.meta time');
   const today=localDate(Date.now());
   if (time.dateTime!==today) {
@@ -113,7 +100,7 @@ function showHeading() {
   }
 }
 function renderDetail() {
-  const [name,,source]=catalog[chosen];
+  const [name]=catalog[chosen];
   const answer=answers.get(chosen);
   const top=node('div',null,'detail-top');
   const heading=node('div');
@@ -132,9 +119,7 @@ function renderDetail() {
   }
   if (answer.note) panel.append(node('p',answer.note,'note'));
   if (answer.time) panel.append(node('p',answer.time,'status-date'));
-  panel.append(link('Open '+source+' ↗',sources[chosen]));
-  if (chosen==='bins') panel.append(' · ',link('Service alerts ↗','https://atyourservice.seattle.gov/'));
-  if (chosen==='potholes') panel.append(' · ',link('Report a pothole ↗','https://www.seattle.gov/customer-service-bureau/find-it-fix-it-mobile-app'));
+  serviceLinks(chosen,answer,panel,link);
 }
 function openService(id,focus=true) {
   const last=chosen;
@@ -183,47 +168,14 @@ async function request(url,plain=false,priority='auto') {
 }
 const addressFiles=new Map();
 async function addresses(number) {
-  const key=addressShard(number);
-  if (!addressFiles.has(key)) addressFiles.set(key,request('./addresses/'+key+'.txt?v=1',true,'high'));
+  const key=addressFile(number);
+  if (!addressFiles.has(key)) addressFiles.set(key,request(key+'.txt?v=1',true,'high'));
   const file=await addressFiles.get(key);
   if (!file) { addressFiles.delete(key); return null; }
-  return candidates(file,number);
+  return readAddresses(file,number);
 }
-// Overlap citywide requests with typing. Consume them once, so an explicit
-// second Check always fetches fresh reports. No address goes to a geocoder.
-let pending;
-function prepare() {
-  if (!pending || Date.now()-pending.at>30000) {
-    // Pages can cache a file for ten minutes. Read both parts from the same
-    // minute, then validate timestamp and event versions before using them.
-    const at=Date.now();
-    const version='?v='+Math.floor(at/60000);
-    const snapshot=request('./data/reports.json'+version);
-    const index=snapshot.then(data=>areaCatalog(data,part=>
-      request((part==null?'./outage-index.json':'./power/'+part+'.json')+version)));
-    pending={at,index,snapshot,
-      power:powerFeed(request,index).catch(()=>null),
-      water:request(waterFeed),snow:snowFeed(request),
-      meta:request('./data/city.json')};
-  }
-  return pending;
-}
-// Overlap the shared tile and any missing City Light boundaries with
-// confirmation. Keep the results private until the matching item is selected.
-function prepareMatch(batch,item) {
-  if (batch.match?.item.label!==item.label) {
-    const match={item,version:revision};
-    batch.match=match;
-    match.local=request('./data/'+tile(item.point)+'.json',false,'high');
-    const cancelled=()=>batch.match!==match || (pending!==batch && match.version!==revision);
-    match.area=item.covered?null:(batch.area??=request('./boundaries.json'));
-    match.power=Promise.all([match.area,batch.power])
-      .then(([area,events])=>power(item,area,events,request,cancelled,undefined,batch.index))
-      .catch(()=>unknown());
-  }
-  batch.match.version=revision;
-  return batch.match;
-}
+const services=createServices(request,update,showHeading,()=>revision);
+
 function select(item,{save=true}={}) {
   const version=++revision;
   dismiss();
@@ -236,51 +188,7 @@ function select(item,{save=true}={}) {
   showHeading();
   for (const id of values.keys()) update(id,{state:'loading',value:'Checking…'});
   const current=()=>version===revision;
-  const point=item.point;
-  const batch=prepare();
-  pending=null;
-  const meta=batch.meta;
-  const match=prepareMatch(batch,item);
-  const started=Date.now();
-  function task(ids,promise,apply) {
-    promise.then(data=>{
-      if (current()) apply(data);
-    }).catch(()=>{
-      if (current()) for (const id of ids) update(id,unknown());
-    });
-  }
-  task(['bins','council','restrooms'],meta,data=>{
-    const {times}=data;
-    if (!times.built || started-times.built>7*day) throw Error('Old build');
-    item.area=data.neighborhoods[item.facts?.slice(6)];
-    showHeading();
-    const snapshot='Snapshot '+stamp(times.built);
-    update('bins',bins(item.facts,started),snapshot+' · Route layer '+localDate(times.recycling));
-    update('council',council(item.facts,data),snapshot);
-    update('restrooms',bathrooms(point,data),'Park inventory updated '+localDate(times.restrooms));
-  });
-  task(['parking','potholes','permits'],Promise.all([match.local,meta]),([file,data])=>{
-    for (const [id,answer] of Object.entries(nearby(point,file,data))) {
-      update(id,answer,'Snapshot '+stamp(file.built));
-    }
-  });
-  const checked='Checked '+stamp(batch.at);
-  task(['power'],match.power,answer=>update('power',answer,checked));
-  task(['water'],batch.water,data=>update('water',water(item,data),checked));
-  task(['snow'],snowLayers(point,batch.snow,request),data=>update('snow',snow(point,data),checked));
-  if (save) {
-    const waiting=id=>answers.get(id).state==='loading';
-    Promise.all([match.area,batch.snapshot,batch.index]).then(async ([area,data,index])=>{
-      if (!current()) return;
-      const initial=await recentReports(item,area,data,index,Date.now(),waiting);
-      if (!current()) return;
-      for (const [id,answer] of Object.entries(initial)) {
-        if (waiting(id)) {
-          update(id,answer,'Snapshot '+stamp(data.at)+' · Checking live reports…',data.at);
-        }
-      }
-    }).catch(()=>{}); // The direct checks below always finish independently.
-  }
+  services.run(item,save,current);
 }
 
 function closeList() {
@@ -319,8 +227,8 @@ async function lookup(submit) {
   message();
   const number=houseNumber(query);
   if (!number || (submit && !query.includes(' '))) {
-    if (pending) pending.match=null;
-    if (submit) message('Enter a house number and street, like 400 Broad St.');
+    services.preview?.(null);
+    if (submit) message('Enter a house number and street, like '+example+'.');
     return;
   }
   // Avoid downloading a different group for every digit of a house number.
@@ -329,18 +237,18 @@ async function lookup(submit) {
     if (version!==revision || document.activeElement!==input) return;
   }
   const file=addresses(number);
-  if (query.includes(' ')) prepare();
+  if (query.includes(' ')) services.prepare?.();
   const rows=await file.catch(()=>null);
   if (version!==revision || (!submit && document.activeElement!==input)) return;
   if (!rows) return message('Couldn’t load the address index. Try again.');
-  const found=matches(rows,query).filter(row=>row.city==='SEATTLE');
+  const found=matches(rows,query);
   if (found[0]?.exact && !found[1]?.exact) {
     if (submit) return select(found[0]);
-    prepareMatch(prepare(),found[0]);
-  } else if (pending) pending.match=null;
+    services.preview?.(found[0]);
+  } else services.preview?.(null);
   if (submit) {
     input.focus();
-    message(found.length?'Choose your address below.':'No match. Check the address and direction. Only Seattle addresses are indexed.');
+    message(found.length?'Choose your address below.':noMatch);
   }
   showList(found);
 }
@@ -471,13 +379,11 @@ $('.saved-button').onclick=event=>{
 };
 $('.how').onclick=event=>{
   if (!flyout(event.currentTarget,'How it works')) return;
-  popup.append(node('p','Check one Seattle address for all nine services. Open a result for details and the city source. Press Check again to refresh live reports.'),
-    node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
-    node('p','Seattle Scout doesn’t share your saved places with other visitors. Anyone using this browser profile can see them. Private mode hides them and pauses saving in this tab. Network requests still go through. You can clear the list under Saved places.'),
-    node('p','Independent estimates only. City reports can lag. Public data from Seattle, Seattle City Light and King County GIS. Do not resell King County data.'),
+  instructions(popup,node);
+  popup.append(node('p','This site doesn’t share your saved places with other visitors. Anyone using this browser profile can see them. Private mode hides them and pauses saving in this tab. Network requests still go through. You can clear the list under Saved places.'),
     link('King County data terms ↗','https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights'));
 };
 showPrivacy();
 reset();
 if (saved[0]) input.value=saved[0];
-prepare();
+services.prepare?.();

@@ -7,7 +7,7 @@ import { feed } from '../docs/outages.mjs';
 import { snowFeed } from '../docs/live.mjs';
 import { waterFeed } from '../docs/sources.mjs';
 const read=name=>readFileSync('docs/'+name,'utf8');
-const modules=['lookup','geo','services','outages','sources','live','app'];
+const modules=['lookup','geo','services','outages','sources','live','seattle','app'];
 const js=modules.map((name,i)=>read(name+'.mjs').replace(
   /^import \{ ([\w, ]+) \} from '\.\/(\w+)\.mjs(?:\?v=\d+)?';\n/gm,
   (_,names,from)=>{
