@@ -1,0 +1,10 @@
+<g>
+  <path d="M142 170V78l9-10h21v102Z"/>
+  <path d="M147 83h21v76h-21Z" fill="url(#sl-windows)"/>
+  <path d="M159 164V56l24-12 9 10v110Z"/>
+  <path d="M164 60l17-9v106h-17Z" fill="url(#sl-bars)"/>
+  <path d="M183 51v97m-18-43h15m-15-26h15" stroke="#e1eff0" stroke-width="1.7"/>
+  <path d="M183 166V94h4v-8h19v80Z"/>
+  <path d="M187 98h15v58h-15Z" fill="url(#sl-windows)"/>
+  <path d="M166 64h3v7h-3zm7 23h3v7h-3zm17 19h3v8h-3zm-36-14h3v6h-3z" fill="var(--sun)"/>
+</g>

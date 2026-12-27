@@ -31,6 +31,9 @@ export function addressShard(number) {
   return 1 + Number(digits.slice(0, 3)) % 43 + group * 43;
 }
 
+// A prime bucket count spreads common round numbers across the Eastside files.
+export const eastShard = number => number % 1021;
+
 const direction = /^(N|NE|NW|S|SE|SW|E|W)$/;
 
 function titleCase(street) {

@@ -345,15 +345,15 @@ function flyout(button,title) {
 }
 $('.saved-button').onclick=event=>{
   if (!flyout(event.currentTarget,'Saved places')) return;
-  popup.append(node('p','Addresses you check appear here automatically. They’re saved only in this browser profile. Anyone using it can see them.'));
+  popup.append(node('p','Addresses you check appear here automatically. They’re saved only in this browser profile. Anyone using it can see them. Seattle and the Eastside have separate lists.'));
   const clear=node('button','Clear all saved addresses','forget');
   clear.onclick=()=>{
-    if (!confirm('Clear all saved addresses from this browser profile?')) return;
+    if (!confirm('Clear all saved addresses for this region from this browser profile?')) return;
     try { localStorage.removeItem(savedKey); }
     catch { message('This browser blocked changes to saved places.'); return; }
     saved=[];
     clearSearch();
-    message('All saved addresses cleared.');
+    message('All saved addresses in this region cleared.');
     input.focus();
   };
   if (saved.length) popup.append(clear);

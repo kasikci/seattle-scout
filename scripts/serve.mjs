@@ -22,11 +22,15 @@ function warmIndex() {
 }
 createServer(async(req,res)=>{
   try {
-    const path=req.url.split('?')[0]==='/'?'/index.html':req.url.split('?')[0];
+    const route=req.url.split('?')[0];
+    const path=route==='/'?'/index.html':
+      route==='/eastside/' || route==='/eastside'?'/eastside/index.html':route;
     const type=types[extname(path)];
     if (!type || !/^\/[a-zA-Z0-9._/-]+$/.test(path) || path.includes('..')) throw Error();
     if (path==='/index.html' && process.argv.includes('--refresh')) warmIndex();
-    const raw=await readFile(directory+path);
+    // Eastside is composed from the shared template at pack time.
+    const root=directory==='docs' && path==='/eastside/index.html'?'dist':directory;
+    const raw=await readFile(root+path);
     const gzip=/\bgzip\b/.test(req.headers['accept-encoding']);
     const body=gzip?gzipSync(raw):raw;
     if (delay) await wait(delay);

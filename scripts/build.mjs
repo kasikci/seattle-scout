@@ -85,8 +85,11 @@ if (!process.argv.includes('--cached')) {
   await Promise.all([download(),import('./download.mjs')]);
   const { refresh }=await import('./outage-index.mjs');
   await refresh();
+  await import('./eastside-download.mjs');
 }
 execFileSync('rustc', ['-O', 'scripts/index.rs', '-o', '.cache/index'], { stdio: 'inherit' });
 execFileSync('.cache/index', [], { stdio: 'inherit' });
 await import('./services.mjs');
+const {buildEastside}=await import('./eastside.mjs');
+buildEastside();
 await import('./pack.mjs');
