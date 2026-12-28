@@ -74,7 +74,8 @@ const providers={
 };
 const distanceLabel=m=>m<30?'Under 100\u00a0ft':m<161?Math.round(m/3.048)*10+'\u00a0ft':(m/1609.344).toFixed(1)+'\u00a0mi';
 const ready=(value,title,note,rows=[])=>({state:'ready',value,title,note,rows});
-const gap='The address is outside a mapped service area or too close to a boundary to tell. Check the official source.';
+const unknownCoverage=(note='The address is outside a mapped service area or too close to a boundary to tell. Check the official source.')=>
+  unknown(note,'Coverage unknown');
 
 export function eastAnswers(item,now=Date.now()) {
   const stale=!item.built || now-item.built>7*day || item.built>now+300000;
@@ -91,11 +92,11 @@ export function eastAnswers(item,now=Date.now()) {
       const sewer=id==='sewer';
       const detail=sewer?'No sewer area on the county map. This does not confirm septic service.':
         'No water area on the county map. Check the water system records.';
-      return results[id]={...unknown(detail,'No mapped area'),source:sewer?'Septic records':'Water systems',
+      return results[id]={...unknownCoverage(detail),source:sewer?'Septic records':'Water systems',
         url:countySite+'dph/health-safety/environmental-health/'+(sewer?'on-site-sewage-systems/oss-system-records':
           'healthy-water-air-soil/drinking-water/more-info-water-systems')};
     }
-    if (typeof name!=='string' || !name.trim() || ['?','-','null','undefined'].includes(name)) return results[id]=unknown(gap);
+    if (typeof name!=='string' || !name.trim() || ['?','-','null','undefined'].includes(name)) return results[id]=unknownCoverage();
     const answer=ready(name,name,note);
     const url=id==='school'?schools[name]:utilities[name]||utilities[name.replace(' & ',' and ')];
     if (url) Object.assign(answer,{url,source:id==='school'?'School boundaries':'Utility contacts'});
@@ -113,13 +114,13 @@ export function eastAnswers(item,now=Date.now()) {
   area('school',school,'District boundary only. Ask the district about individual school assignments.');
   results.council=/^[1-9]$/.test(district)
     ?ready('District '+district,'King County District '+district,'See the council directory for your representative and contact information.')
-    :unknown(gap);
+    :unknownCoverage();
   const provider=item.city==='RENTON' && power==='CITY OF SEATTLE - (WA)'
     ?['Seattle City Light','City Light outage map','https://scl.datacapable.com/map/']:providers[power];
   if (provider) {
     const [name,source,url]=provider;
     results.power={...ready(name,name,'Estimated from 2022 electric service territories. Check the utility for current outages.'),source,url};
-  } else results.power=unknown('We can’t verify the electric provider here. Check your utility bill for outage contacts.');
+  } else results.power=unknownCoverage('We can’t verify the electric provider here. Check your utility bill for outage contacts.');
   const near=(entry,describe)=>Array.isArray(entry) && Number.isFinite(entry[0]) && entry[0]>=0 && entry[1]
     ?describe(distanceLabel(entry[0])):unknown('No location could be verified. Check the official source.');
   results.parks=near(park,d=>ready(park[1]+' · '+d,park[1],

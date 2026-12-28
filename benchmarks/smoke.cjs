@@ -15,6 +15,12 @@ async function verify(browser,width) {
   });
   page.on('request',req=>requests.push(decodeURIComponent(req.url())));
   let hold=Promise.withResolvers();
+  // Keep the all-ready fixture independent of gaps in SDOT's update schedule.
+  await page.route('**/data/city.json',async route=>{
+    const city=await (await route.fetch()).json();
+    city.times.potholes=Date.now();
+    await route.fulfill({json:city});
+  });
   await page.route('**/data/reports.json*',route=>route.fulfill({json:{
     at:Date.now()-90000,power:[{id:13,lastUpdatedTime:1,box:[1000,2000,1100,2100]}],water:{features:[]},snow:Array(3).fill({features:[]}),
   }}));
@@ -56,7 +62,7 @@ async function verify(browser,width) {
   await input.pressSequentially('5614 2',{delay:45});
   await page.getByRole('option').first().waitFor();
   assert.equal(tiles().length,0,'ambiguous input requests no area');
-  assert.equal(requests.filter(u=>u.includes('/addresses/')).length,2,'only the invalid and final number groups are needed');
+  assert.equal(requests.filter(u=>u.includes('/places/')).length,2,'only the invalid and final number groups are needed');
   await input.fill('5614 22nd Ave NW');
   await page.getByRole('option',{name:firstPlace}).first().waitFor();
   assert.equal(tiles().length,1,'an exact match starts the area download before selection');
@@ -127,6 +133,18 @@ async function verify(browser,width) {
   assert.equal(powerRequests(),before+1,'Check again bypasses the preloaded response');
   assert.equal(await page.locator('.value[data-state=ready]').count(),6);
   assert.equal(await page.locator('.value.good').count(),0);
+  const unavailable=page.locator('.value[data-state=unknown]');
+  assert.ok(await unavailable.evaluateAll(nodes=>nodes.every(el=>{
+    const marker=getComputedStyle(el,'::before');
+    return marker.content!=='none' && marker.borderStyle==='solid' && marker.backgroundColor==='rgba(0, 0, 0, 0)';
+  })),'unknown results have a hollow marker distinct from a filled outage alert');
+  const color=el=>getComputedStyle(el).color;
+  const amber=await unavailable.first().evaluate(color);
+  assert.notEqual(amber,await page.locator('[data-id=council] .value').evaluate(color));
+  await unavailable.first().click();
+  assert.equal(await page.locator('.detail h2').evaluate(color),amber);
+  assert.ok(await page.locator('.detail .note').innerText());
+  await page.locator('.back').click();
   assert.deepEqual(await places(),[],'refresh leaves a removed place forgotten');
   hold=Promise.withResolvers();
   await input.fill('400 Broad St Apt 204');

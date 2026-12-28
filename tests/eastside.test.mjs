@@ -155,13 +155,17 @@ test('outdated, conflicting or missing data never turns into a provider or outag
   for(const changes of [{built:0},{facts:null},{facts:'bad'},{built:item.built-8*86400000}]) {
     const answers=eastAnswers({...item,...changes},item.built);
     assert.ok(Object.values(answers).every(a=>a.state==='unknown'));
+    assert.equal(answers.water.value,'Unable to verify');
   }
   const facts=JSON.parse(item.facts);
   facts[1]='CITY OF SEATTLE - (WA)';
   facts[2]='?';
   facts[3]='-';
   const results=eastAnswers({...item,facts:JSON.stringify(facts)},item.built);
-  for (const id of ['power','water','sewer']) assert.equal(results[id].state,'unknown');
+  for (const id of ['power','water','sewer']) {
+    assert.equal(results[id].state,'unknown');
+    assert.equal(results[id].value,'Coverage unknown');
+  }
   assert.equal(results.bins.state,'ready');
   assert.throws(()=>readAddresses('bad data',450));
 });
@@ -173,7 +177,8 @@ test('absent water and sewer polygons link to county records without guessing a 
   const {water,sewer,bins}=eastAnswers(item,built);
   for(const answer of [water,sewer]){
     assert.equal(answer.state,'unknown');
-    assert.equal(answer.value,'No mapped area');
+    assert.equal(answer.value,'Coverage unknown');
+    assert.equal(answer.title,answer.value);
     assert.match(answer.url,/^https:\/\/kingcounty\.gov\//);
   }
   assert.match(sewer.note,/does not confirm/i);

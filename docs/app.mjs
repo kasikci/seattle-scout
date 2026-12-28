@@ -123,6 +123,7 @@ function renderDetail() {
   heading.append(node('p',name+' · '+(site.area||site.zip)),node('h2',answer.title||answer.value));
   top.append(icon(chosen,'spot'),heading);
   const panel=$('.detail');
+  panel.dataset.state=answer.state;
   panel.replaceChildren(top);
   if (answer.rows?.length) {
     const rows=node('div',null,'detail-list');

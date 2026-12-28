@@ -102,6 +102,8 @@ h1 { font-size:4.7cqw;font-weight:740;letter-spacing:-.056em;line-height:1.1;mar
 .value.good { color:var(--green) }
 .value.alert { color:var(--warn) }
 .value.good:before,.value.alert:before { content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 6px 2px 0 }
+.value[data-state=unknown],.detail[data-state=unknown] h2 { color:light-dark(#875600,#ffd16a) }
+.value[data-state=unknown]:before { content:"";display:inline-block;width:5px;height:5px;border:2px solid currentColor;border-radius:50%;margin-right:6px;vertical-align:1px }
 .service>.line { margin-left:auto;color:var(--muted);width:16px;height:16px }
 .footer { margin-top:25px;padding-top:16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px }
 .footer span { display:flex;align-items:center;gap:6px }
