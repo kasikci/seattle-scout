@@ -98,7 +98,7 @@ test('the unified UI stays under 30 KiB and UI plus lookup under 40 KiB gzipped'
   const page = readFileSync('dist/index.html','utf8');
   assert.match(page, /<style>/);
   assert.match(page, /<script type="module">/);
-  assert.doesNotMatch(page, /<script[^>]+src=|^import\s|rel="(?:stylesheet|modulepreload)"/m);
+  assert.doesNotMatch(page, /<script[^>]+src=|^(?:import|export)\s|rel="(?:stylesheet|modulepreload)"/m);
   const size=gzipSync(page).length;
   assert.ok(size < 30*1024);
   for(const name of readdirSync('dist/places')){

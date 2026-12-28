@@ -46,7 +46,8 @@ function page() {
     // Keep the two service catalogs in distinct scopes in the single page.
     const names=[...source.matchAll(/^export (?:function|const) (\w+)/gm)].map(m=>m[1]);
     return 'const east=(()=>{\n'+source.replace(/^export /gm,'')+'\nreturn {'+names.join(',')+'};})();';
-  }).join('\n').replace(/^ *\/\/.*\n/gm,'').replace(/^ +/gm,'');
+  }).join('\n').replace(/^ *\/\/.*\n/gm,'').replace(/^ +/gm,'')
+    .replace(/^export /gm,'').replace(/; +\/\/.*$/gm,';').replace(/\n{2,}/g,'\n');
   if (/^import\b/m.test(js) || /<\/script/i.test(js)) throw Error('Unsupported inline script');
   execFileSync(process.execPath,['--check','--input-type=module'],{input:js});
   const template=read('index.html');
