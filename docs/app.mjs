@@ -1,4 +1,5 @@
 import * as east from './eastside.mjs';
+import { countVisit } from './visits.mjs';
 import { houseNumber, matches } from './lookup.mjs?v=2';
 import { localDate, zone } from './services.mjs';
 import { addressFile, catalog, createServices, example, instructions, locationLabel, noMatch, savedKey, serviceLinks } from './seattle.mjs';
@@ -409,3 +410,4 @@ showPrivacy();
 reset();
 if (saved[0]) input.value=saved[0];
 services.prepare?.();
+countVisit(window,privacy);

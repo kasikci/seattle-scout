@@ -21,7 +21,7 @@ const early=`globalThis.scoutReports=new Map(${feeds}.map(url=>[
 const preload=`<link rel="preload" as="fetch" href="${feed}" crossorigin fetchpriority="high">
   <script>${early}</script>`;
 const hash=body=>"'sha256-"+createHash('sha256').update(body).digest('base64')+"'";
-const css='\n'+read('style.css');
+const css=read('style.css').replace(/\s*([{};])\s*/g,'$1');
 function coverageNote() {
   const names={'Beaux Arts':'Beaux Arts Village',Bothell:'Bothell (King County only)'};
   const cities=eastCities.map(city=>names[city]||city).sort();
@@ -34,7 +34,7 @@ function coverageNote() {
 }
 
 function page() {
-  const modules=['lookup','geo','services','outages','sources','live','seattle','eastside','app'];
+  const modules=['lookup','geo','services','outages','sources','live','seattle','eastside','visits','app'];
   const js=modules.map((name,i)=>{
     const source=read(name+'.mjs').replace(/^import \* as east from '\.\/eastside\.mjs';\n/m,'').replace(
       /^import \{ ([\w, ]+) \} from '\.\/(\w+)\.mjs(?:\?v=\d+)?';\n/gm,
@@ -52,13 +52,14 @@ function page() {
   const template=read('index.html');
   const policy=[
     "default-src 'none'", "base-uri 'none'", "form-action 'none'", "img-src 'self' data:",
-    "connect-src 'self' https://utilisocial.io https://utility.arcgis.com https://services.arcgis.com",
+    "connect-src 'self' https://utilisocial.io https://utility.arcgis.com https://services.arcgis.com https://seattlescout.goatcounter.com/count",
     "script-src "+hash(early)+' '+hash('\n'+js), "style-src "+hash(css),
   ].join('; ');
   const html=template
     .replace('<!-- coverage -->',coverageNote())
     .replace('<meta charset="utf-8">',m=>m+'\n  <meta http-equiv="Content-Security-Policy" content="'+policy+'">')
     .replace(/^  <link rel="(?:modulepreload|preconnect)".*\n/gm,'')
+    .replace(/^ +/gm,'')
     .replace(/<link rel="stylesheet".*?>/,()=>preload+'\n  <style>'+css+'</style>')
     .replace(/<script type="module" src=".*?"><\/script>/,()=>'<script type="module">\n'+js+'</script>');
   if (!html.includes(js) || !html.includes('<style>')) throw Error('Missing styles or script');

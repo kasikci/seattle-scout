@@ -30,7 +30,8 @@ export function serviceLinks(chosen,answer,panel,link) {
 
 export function instructions(popup,node) {
   popup.append(node('p','Enter a street address and city. Seattle results include live reports. Eastside results show mapped providers and facilities. For unincorporated areas, enter the mailing city. Check the utility link for live outages.'),
-    node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area. No analytics.'),
+    node('p','Street matching runs locally using Seattle and King County data. The host sees shared address files and area tiles. An exact match can load a shared area tile before selection. Heavy snow activity can trigger a request to SDOT for an approximate area.'),
+    node('p','GoatCounter estimates visits without cookies. It keeps your IP address and browser information in memory for up to 8 hours. We send no searches, results or referrer. We skip counting when Private mode, Global Privacy Control or Do Not Track is on at page load.'),
     node('p','Independent estimates only. City reports can lag. Public data from Seattle, Washington State and King County GIS. Data provided by permission of King County. Do not resell King County data.'));
 }
 

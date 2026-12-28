@@ -2,6 +2,31 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const url=process.argv[2]||'http://127.0.0.1:18744/';
+
+// Use the packed page and real browser fetch rules. Intercept every request
+// so this check cannot add a visit or contact a live service.
+async function checkVisit(browser) {
+  const page=await browser.newPage();
+  const hits=[];
+  await page.route('**/*',route=>{
+    const request=route.request();
+    if(request.isNavigationRequest()) return route.fulfill({path:'dist/index.html'});
+    if(new URL(request.url()).hostname.endsWith('.goatcounter.com')) hits.push(request);
+    return route.abort();
+  });
+  await page.addInitScript(()=>Object.defineProperty(navigator,'webdriver',{value:false}));
+  const sent=page.waitForRequest('https://seattlescout.goatcounter.com/count?p=/',{timeout:4500});
+  await page.goto('https://seattle.bariskasikci.org/?example=private#fragment');
+  const request=await sent;
+  assert.equal(request.method(),'GET');
+  assert.equal(request.postData(),null);
+  const headers=await request.allHeaders();
+  assert.equal(headers.cookie,undefined);
+  assert.equal(headers.referer,undefined);
+  assert.equal(hits.length,1);
+  await page.close();
+}
+
 async function verify(browser,width) {
   const context=await browser.newContext({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,
     colorScheme:width===320?'dark':'light',timezoneId:'America/Los_Angeles'});
@@ -50,6 +75,7 @@ async function verify(browser,width) {
   assert.equal(await saveNote.innerText(),'Saved only in this browser');
   await page.locator('.how').click();
   assert.match(await page.locator('#sl-fly').innerText(),/Anyone using this browser profile can see them/);
+  assert.match(await page.locator('#sl-fly').innerText(),/GoatCounter estimates visits without cookies/);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.value[data-state="idle"]').count(),9);
   await page.locator('.check').click();
@@ -218,12 +244,16 @@ async function verify(browser,width) {
     assert.match(await message.innerText(),/blocked/);
   }
   assert.ok(requests.every(u=>!/5614|22nd|Broad St|Nowhere/i.test(u)),'street leaked in request');
+  assert.ok(requests.every(u=>!u.includes('goatcounter.com')),'automated previews must not count as visits');
   assert.deepEqual(errors,[]);
   console.log('Passed at '+width+'px');
   await context.close();
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
-  try { for(const width of [1366,390,320]) await verify(browser,width); }
+  try {
+    await checkVisit(browser);
+    for(const width of [1366,390,320]) await verify(browser,width);
+  }
   finally {await browser.close();}
 })();

@@ -154,13 +154,22 @@ test('release policy covers the exact scripts and stylesheet and restricts data 
   const rules=policy[1].split('; ').map(s=>s.split(' '));
   const sources=name=>rules.find(r=>r[0]===name)?.slice(1);
   for(const name of ['default-src','form-action','base-uri']) assert.deepEqual(sources(name),["'none'"]);
-  assert.deepEqual(sources('connect-src'),["'self'",'https://utilisocial.io','https://utility.arcgis.com','https://services.arcgis.com']);
+  assert.deepEqual(sources('connect-src'),["'self'",'https://utilisocial.io','https://utility.arcgis.com','https://services.arcgis.com',
+    'https://seattlescout.goatcounter.com/count']);
   for(const tag of ['script','style']) {
     const matches=[...html.matchAll(new RegExp('<'+tag+'[^>]*>([\\s\\S]*?)</'+tag+'>','g'))];
     assert.equal(matches.length,tag==='script'?2:1);
     assert.deepEqual(sources(tag+'-src'),matches.map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'"));
   }
   assert.doesNotMatch(html,/\sstyle="|unsafe-inline|unsafe-eval/);
+});
+
+test('the release includes only Scout’s fixed counter and explains it in the help panel',()=>{
+  const html=readFileSync('dist/index.html','utf8');
+  assert.match(html,/countVisit\(window,privacy\)/);
+  assert.match(html,/https:\/\/seattlescout\.goatcounter\.com\/count\?p=\//);
+  assert.doesNotMatch(html,/seattlepower\.goatcounter|No analytics|goatcounter\.com\/count\.js/i);
+  assert.match(html,/GoatCounter.{1,55}without cookies/);
 });
 
 test('smaller outage files preserve every original full-precision ring and version',()=>{
